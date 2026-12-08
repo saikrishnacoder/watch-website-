@@ -221,6 +221,17 @@ picture {
 .nav.is-hidden {
   /* Clear the utility bar it is offset from, not just its own height. */
   transform: translateY(calc(-100% - 32px));
+  /* Once it is away it is gone: a nav parked behind the utility bar must not be
+     measured as overlapping it, nor receive focus while out of sight. */
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.3s ease,
+    visibility 0s linear 0.45s,
+    border-color 0.3s,
+    background 0.3s;
 }
 
 .brand-mark {
@@ -2501,6 +2512,19 @@ picture {
   gap: 22px;
 }
 
+/* It travels with the nav: a 32px strip of links frozen over the page while the
+   reader scrolls is chrome nobody asked for. */
+.utility-bar.is-hidden {
+  transform: translateY(-100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    visibility 0s linear 0.3s;
+}
+
 .utility-bar a:hover {
   color: var(--gold);
 }
@@ -3301,6 +3325,13 @@ a.icon-btn {
   overflow: hidden;
   background: #050403;
   color: var(--ink);
+  /* The curtain is a film, not a gate: it never intercepts a pointer, so a
+     click meant for a control underneath reaches it (and skips the intro). */
+  pointer-events: none;
+}
+
+.cinematic-intro .intro-skip {
+  pointer-events: auto;
 }
 
 .intro-still {
@@ -3735,18 +3766,16 @@ a.icon-btn {
 }
 
 .cookie-banner {
-  position: fixed;
-  left: 5%;
-  right: 5%;
-  bottom: 24px;
-  z-index: 70;
+  position: relative;
+  z-index: 30;
+  margin-top: calc(32px + var(--nav-h));
   display: flex;
   justify-content: space-between;
   gap: 24px;
   align-items: center;
-  padding: 20px 24px;
+  padding: 18px 5%;
   background: var(--bg-elevated);
-  border: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .cookie-banner h2 {
@@ -3778,10 +3807,7 @@ a.icon-btn {
   .cookie-banner {
     flex-direction: column;
     align-items: stretch;
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-    padding: 16px 18px;
+    padding: 14px 18px;
     gap: 14px;
   }
 
@@ -4933,6 +4959,29 @@ a.icon-btn {
   margin-top: 20px;
 }
 
+/* The CTA chapter mounts when its act begins; animate the entrance instead of
+   relying on the visibility transition the other chapters use. */
+.stage-chapter-cta.is-active {
+  animation: chapter-cta-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes chapter-cta-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-chapter-cta.is-active {
+    animation: none;
+  }
+}
+
 /* Spec panel — the quiet data a collector looks for. */
 
 .stage-spec {
@@ -5231,4 +5280,1053 @@ a.icon-btn {
     letter-spacing: 0.14em;
     margin-top: 4px;
   }
+}
+
+/* ---------------------------------------------------------- configurator
+   Nocturne Gallery: the watch stands in a lit vitrine on a dark bench, the
+   decisions sit beside it in a single column of quiet rows. Gold is used for
+   the number that matters — the price — and for nothing decorative.
+*/
+
+.cfg-page {
+  padding-top: calc(var(--nav-h) + 56px);
+}
+
+.cfg-hero {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 6% 56px;
+}
+
+.cfg-hero h1 {
+  font-size: clamp(42px, 6vw, 88px);
+}
+
+.cfg-hero h1 em {
+  font-style: italic;
+  color: var(--gold);
+}
+
+.cfg-hero .lede {
+  max-width: 620px;
+  color: var(--muted);
+}
+
+.cfg-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  max-width: 720px;
+}
+
+.cfg-shell {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 6% 88px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(340px, 0.88fr);
+  gap: 48px;
+  align-items: start;
+}
+
+.cfg-vitrine {
+  position: sticky;
+  top: calc(var(--nav-h) + 20px);
+  aspect-ratio: 10 / 11;
+  border: 1px solid var(--line);
+  background:
+    radial-gradient(120% 90% at 50% 16%, rgba(201, 168, 108, 0.16), transparent 62%),
+    radial-gradient(90% 70% at 50% 108%, rgba(201, 168, 108, 0.08), transparent 60%),
+    linear-gradient(180deg, #14110e 0%, #0a0908 58%, #0d0b09 100%);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.cfg-vitrine::after {
+  content: "";
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(201, 168, 108, 0.16);
+  pointer-events: none;
+}
+
+.cfg-stage {
+  position: absolute;
+  inset: 0;
+}
+
+.cfg-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: pan-y;
+}
+
+.cfg-canvas:active {
+  cursor: grabbing;
+}
+
+.cfg-vitrine-caption {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 24px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  pointer-events: none;
+}
+
+.cfg-hint {
+  color: var(--muted);
+}
+
+.cfg-perf {
+  position: absolute;
+  top: 26px;
+  right: 28px;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.cfg-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 20px;
+  padding: 24px;
+  overflow: hidden;
+  text-align: center;
+}
+
+/* The dial drawing is the fallback's whole point: it must fit the vitrine on
+   every width instead of being cropped by it. */
+.cfg-fallback svg {
+  width: min(100%, 340px);
+  height: auto;
+}
+
+.cfg-fallback-note {
+  max-width: 300px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.cfg-panel {
+  display: grid;
+  gap: 32px;
+}
+
+/* The five steps, always visible: the flow is a sequence, not a page. */
+.cfg-rail {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.cfg-rail-item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 13px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.cfg-rail-item:hover,
+.cfg-rail-item.is-current {
+  color: var(--ink);
+}
+
+.cfg-rail-item.is-current .cfg-rail-index {
+  color: var(--gold);
+}
+
+.cfg-rail-item.is-done .cfg-rail-index {
+  color: var(--gold);
+  opacity: 0.7;
+}
+
+.cfg-rail-index {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.cfg-rail-label {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.cfg-rail-value {
+  font-family: var(--font-display);
+  font-size: 16px;
+  color: var(--ink);
+  text-align: right;
+}
+
+.cfg-rail-item:not(.is-current) .cfg-rail-value {
+  color: var(--muted);
+}
+
+.cfg-step-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(28px, 3vw, 40px);
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  margin: 6px 0 12px;
+}
+
+.cfg-step-lede {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.75;
+  max-width: 52ch;
+  margin: 0 0 24px;
+}
+
+.cfg-options {
+  display: grid;
+  gap: 8px;
+}
+
+.cfg-option {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 64px;
+  padding: 13px 16px;
+  border: 1px solid var(--line);
+  background: rgba(244, 239, 230, 0.015);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.cfg-option:hover {
+  border-color: rgba(201, 168, 108, 0.5);
+  background: rgba(201, 168, 108, 0.05);
+}
+
+.cfg-option.is-selected {
+  border-color: var(--gold);
+  background: rgba(201, 168, 108, 0.08);
+}
+
+.cfg-option.is-selected .cfg-option-label::after {
+  content: "✓";
+  margin-left: 10px;
+  color: var(--gold);
+  font-size: 11px;
+}
+
+.cfg-swatch {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(244, 239, 230, 0.22);
+  box-shadow: inset 0 -6px 10px rgba(0, 0, 0, 0.4), inset 0 4px 8px rgba(255, 255, 255, 0.22);
+}
+
+.cfg-option-text {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.cfg-option-label {
+  font-size: 14px;
+  letter-spacing: 0.02em;
+}
+
+.cfg-option-note {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.cfg-option-price {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cfg-engraving {
+  display: grid;
+  gap: 10px;
+}
+
+.cfg-engraving label {
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.cfg-engraving input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: rgba(244, 239, 230, 0.02);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  transition: border-color 0.2s ease;
+}
+
+.cfg-engraving input:focus {
+  border-color: var(--gold);
+}
+
+.cfg-engraving input::placeholder {
+  color: rgba(154, 146, 134, 0.55);
+  font-style: italic;
+}
+
+.cfg-engraving-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-engraving-note {
+  font-size: 12px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 0;
+  max-width: 52ch;
+}
+
+.cfg-nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.cfg-nav .btn {
+  min-height: 48px;
+}
+
+.cfg-quote {
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  display: grid;
+  gap: 12px;
+}
+
+.cfg-quote-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.cfg-quote-head .eyebrow {
+  margin-bottom: 0;
+}
+
+.cfg-quote-total {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 3vw, 40px);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.cfg-quote-line {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.cfg-breakdown {
+  margin: 0;
+  display: grid;
+  gap: 0;
+}
+
+.cfg-breakdown div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.cfg-breakdown dt,
+.cfg-breakdown dd {
+  margin: 0;
+}
+
+.cfg-breakdown dd {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.cfg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cfg-actions .btn {
+  flex: 1 1 180px;
+}
+
+.cfg-status {
+  margin: 0;
+  min-height: 1.3em;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--gold-soft);
+}
+
+.cfg-manual-link {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  background: rgba(244, 239, 230, 0.03);
+  color: var(--ink);
+  font-size: 12px;
+}
+
+.cfg-request {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.cfg-fine {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.cfg-notes {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-left: 6%;
+  padding-right: 6%;
+}
+
+.cfg-specs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.cfg-specs > div {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+
+.cfg-specs span {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 10px;
+}
+
+.cfg-specs strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 22px;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+
+.cfg-specs p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.customizer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+@media (max-width: 1100px) {
+  .cfg-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .cfg-vitrine {
+    position: relative;
+    top: 0;
+    aspect-ratio: auto;
+    height: clamp(300px, 46svh, 480px);
+  }
+
+  /* The still bench carries a dial drawing and a note: give it the room they
+     need rather than cropping them at the bottom. */
+  .cfg-vitrine--still {
+    height: clamp(360px, 60svh, 560px);
+  }
+
+  .cfg-specs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .cfg-page {
+    padding-top: calc(var(--nav-h) + 28px);
+  }
+
+  .cfg-hero {
+    padding-bottom: 32px;
+  }
+
+  .cfg-hero-meta {
+    font-size: 11px;
+  }
+
+  .cfg-shell {
+    padding-bottom: 56px;
+  }
+
+  .cfg-option {
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  .cfg-option-note {
+    font-size: 11px;
+  }
+
+  .cfg-nav {
+    flex-direction: column-reverse;
+  }
+
+  .cfg-nav .btn {
+    width: 100%;
+  }
+
+  .cfg-specs {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
+  .cfg-vitrine-caption {
+    left: 18px;
+    right: 18px;
+    bottom: 16px;
+    font-size: 9px;
+    letter-spacing: 0.18em;
+  }
+
+  .cfg-perf {
+    top: 18px;
+    right: 18px;
+  }
+}
+
+/* ---- Stage load state --------------------------------------------------
+   A stage reports the milestones it really reaches (src/lib/stage-load.ts);
+   the loader shows the percentage of those it has passed. Everything here
+   animates transform and opacity only, so the wait costs no frames of its
+   own, and nothing is drawn over the copy a crawler or a reader needs. */
+
+.stage-host-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.stage-canvas {
+  opacity: 0;
+  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-canvas.is-ready {
+  opacity: 1;
+}
+
+.stage-loader {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  transition: opacity 520ms ease, visibility 0s linear 520ms;
+}
+
+.stage-loader.is-done {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.stage-loader-dial {
+  display: block;
+  width: 76px;
+  height: 76px;
+  animation: stage-loader-turn 7.5s linear infinite;
+}
+
+.stage-loader-dial svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-loader-ring {
+  fill: none;
+  stroke: rgba(201, 168, 108, 0.22);
+  stroke-width: 1;
+}
+
+.stage-loader-meridian {
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-dasharray: 46 236;
+  transform: rotate(-90deg);
+  transform-origin: 50% 50%;
+}
+
+.stage-loader-teeth rect {
+  fill: rgba(201, 168, 108, 0.5);
+}
+
+.stage-loader-hub {
+  fill: var(--gold);
+}
+
+@keyframes stage-loader-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.stage-loader-label {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(244, 240, 232, 0.72);
+}
+
+.stage-loader-meter {
+  width: min(210px, 42vw);
+  height: 1px;
+  overflow: hidden;
+  background: rgba(201, 168, 108, 0.22);
+}
+
+.stage-loader-meter span {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  transform-origin: left center;
+  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.stage-loader-pct {
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-loader-pct span {
+  margin-left: 1px;
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+.reduce-motion .stage-loader-dial {
+  animation: none;
+}
+
+.reduce-motion .stage-canvas {
+  transition: none;
+}
+
+.stage-motion {
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 12px 22px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: rgba(244, 240, 232, 0.9);
+  border: 1px solid rgba(201, 168, 108, 0.5);
+  background: rgba(12, 11, 10, 0.55);
+  transform: translateX(-50%);
+  transition: border-color 240ms ease, color 240ms ease;
+}
+
+.stage-motion:hover,
+.stage-motion:focus-visible {
+  color: var(--gold-soft);
+  border-color: var(--gold);
+}
+
+.cfg-canvas {
+  opacity: 0;
+  transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.cfg-canvas.is-ready {
+  opacity: 1;
+}
+
+.reduce-motion .cfg-canvas {
+  transition: none;
+}
+
+.cfg-motion {
+  min-height: 44px;
+  padding: 10px 18px;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold);
+  border: 1px solid rgba(201, 168, 108, 0.45);
+  transition: border-color 240ms ease;
+}
+
+.cfg-motion:hover,
+.cfg-motion:focus-visible {
+  border-color: var(--gold);
+}
+
+/* ============================================================
+   Motion system — one vocabulary for every reveal, control,
+   cursor state and route change. Durations 120–400 ms,
+   transform + opacity + filter only.
+   ============================================================ */
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Text reveals ------------------------------------------- */
+.reveal {
+  position: relative;
+  display: inline;
+}
+
+.reveal .reveal-words {
+  display: inline;
+}
+
+.reveal .reveal-word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+  padding-bottom: 0.08em; /* keep descenders inside the mask */
+  margin-bottom: -0.08em;
+}
+
+.reveal .reveal-inner {
+  display: inline-block;
+  will-change: transform, opacity, filter;
+}
+
+/* Headings: words rise out of a soft mask */
+.reveal-mask .reveal-inner {
+  transform: translateY(110%) rotate(0.5deg);
+  opacity: 0;
+  filter: blur(6px);
+  transition:
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-mask.is-in .reveal-inner {
+  transform: translateY(0) rotate(0);
+  opacity: 1;
+  filter: blur(0);
+}
+
+/* Body copy: words blur in with a light stagger */
+.reveal-fade .reveal-inner {
+  opacity: 0;
+  filter: blur(4px);
+  transform: translateY(6px);
+  transition:
+    opacity 0.4s ease-out,
+    filter 0.4s ease-out,
+    transform 0.4s ease-out;
+}
+
+.reveal-fade.is-in .reveal-inner {
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal .reveal-inner {
+    transition: none;
+    transform: none;
+    opacity: 1;
+    filter: none;
+  }
+}
+
+/* --- Hairline underline that draws in from the left ---------- */
+.link-line {
+  position: relative;
+  padding-bottom: 3px;
+}
+
+.link-line::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.link-line:hover::after,
+.link-line:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* the meridian micro-accent: a 1px gold rule that ticks out of controls */
+.meridian-tick {
+  position: relative;
+}
+
+.meridian-tick::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -14px;
+  width: 1px;
+  height: 0;
+  background: var(--gold);
+  transform: translateY(-50%);
+  transition: height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.meridian-tick:hover::before,
+.meridian-tick:focus-visible::before,
+.is-active > .meridian-tick::before {
+  height: 16px;
+}
+
+/* --- Cursor states ------------------------------------------ */
+.cursor-ring .cursor-label {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display, var(--font-body));
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--gold);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+}
+
+.cursor-ring.is-orbit,
+.cursor-ring.is-plus {
+  width: 64px;
+  height: 64px;
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border-style: solid;
+  mix-blend-mode: normal;
+}
+
+.cursor-ring.is-orbit .cursor-label[data-label="orbit"],
+.cursor-ring.is-plus .cursor-label[data-label="plus"] {
+  opacity: 1;
+}
+
+.cursor-ring.is-plus {
+  border-radius: 2px;
+}
+
+/* Opt-in: while a declared state or hover target is under the pointer, the
+   native cursor steps aside so the ring is the only pointer. */
+body[data-cursor-active] a,
+body[data-cursor-active] button,
+body[data-cursor-active] [role="button"] {
+  cursor: none;
+}
+
+@media (pointer: coarse) {
+  .cursor-label {
+    display: none;
+  }
+}
+
+/* --- Gold-line page transition ------------------------------- */
+.route-wipe {
+  position: fixed;
+  inset: 0;
+  z-index: 95;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+}
+
+.route-wipe .route-wipe-panel {
+  position: absolute;
+  inset: 0;
+  background: var(--bg);
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.route-wipe .route-wipe-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold) 18%, var(--gold) 82%, transparent);
+  transform: scaleX(0);
+  opacity: 0;
+}
+
+.route-wipe.is-in .route-wipe-panel {
+  transform: scaleY(1);
+  transform-origin: top;
+  transition: transform 0.32s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.route-wipe.is-in .route-wipe-line {
+  transform: scaleX(1);
+  opacity: 1;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.06s,
+    opacity 0.2s ease-out 0.06s;
+}
+
+.route-wipe.is-out .route-wipe-panel {
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 0.34s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+.route-wipe.is-out .route-wipe-line {
+  transform: scaleX(0);
+  transform-origin: right;
+  opacity: 0;
+  transition:
+    transform 0.3s cubic-bezier(0.6, 0, 0.2, 1),
+    opacity 0.18s ease-in;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-wipe .route-wipe-panel,
+  .route-wipe .route-wipe-line {
+    transition: none;
+  }
+}
+
+/* Hairline draw-in on navigation and utility links (same system as .link-line) */
+.nav-primary a,
+.utility-bar a {
+  position: relative;
+  padding-bottom: 3px;
+}
+
+.nav-primary a::after,
+.utility-bar a::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--gold);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.nav-primary a:hover::after,
+.nav-primary a:focus-visible::after,
+.utility-bar a:hover::after,
+.utility-bar a:focus-visible::after {
+  transform: scaleX(1);
 }

@@ -10,6 +10,14 @@
 
 import { collectionLines, journal, products, site } from "./site";
 import { boutiques, type Boutique } from "../data/boutiques";
+import {
+  caseOption,
+  compositionLine,
+  configPrice,
+  dialOption,
+  formatMoney,
+  type ConfiguratorState,
+} from "../data/configurator";
 import { SITE_URL } from "./env";
 
 export { SITE_URL };
@@ -64,6 +72,7 @@ const SECTION_LABELS: Record<string, string> = {
   "/heritage": "Heritage",
   "/atelier": "The Atelier",
   "/motion": "Motion studies",
+  "/compose": "Compose",
   "/boutique": "Boutiques",
   "/privacy": "Privacy & cookies",
 };
@@ -134,9 +143,26 @@ export function metaForPath(pathname: string): PageMeta {
   return notFound(path);
 }
 
+/**
+ * A composed watch described in its own metadata, so a shared /compose link
+ * previews what was actually configured rather than the generic composer.
+ * Such a URL names a one-off object, so it canonicalises to /compose and stays
+ * out of the index; /compose itself is still the page search engines see.
+ */
+export function composeMeta(state: ConfiguratorState): PageMeta {
+  const price = formatMoney(configPrice(state));
+  const line = compositionLine(state);
+  const engraved = state.engraving.trim();
+  const meta = page("/compose", {
+    title: `${caseOption(state.case).label}, ${dialOption(state.dial).label} dial — ${price} · HORLOGE`,
+    description: `Horizon 34 in ${line.toLowerCase()}${engraved ? `, engraved “${engraved}”` : ""}. ${price}, atelier confirmation within two days.`,
+    noindex: true,
+  });
+  return withStructuredData(meta, trailFor("/compose"), []);
+}
+
 /** The visible crumb trail for a route, home first, current page last. */
-export function trailFor(pathname: string): Crumb[] {
-  const path = pathname.replace(/\/+$/, "") || "/";
+export function trailFor(pathname: string): Crumb[] {  const path = pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return [];
 
   const section = SECTION_LABELS[path];
@@ -434,6 +460,11 @@ const STATIC_PAGES: Record<string, PageDraft> = {
     description:
       "An interactive study of the HORLOGE calibre: the escapement, balance and column wheel, set in motion.",
   },
+  "/compose": {
+    title: "Compose your Horizon 34 — case, dial, markers, strap",
+    description:
+      "Build a Horizon 34 step by step: four case metals, five dials, four marker sets, four straps and an engraved caseback, priced live.",
+  },
   "/boutique": {
     title: "Boutiques — Geneva, Paris, London, New York, Tokyo",
     description:
@@ -471,6 +502,7 @@ export function sitemapRoutes(): SitemapRoute[] {
     { path: "/heritage", changefreq: "monthly", priority: "0.6" },
     { path: "/atelier", changefreq: "monthly", priority: "0.6" },
     { path: "/motion", changefreq: "monthly", priority: "0.5" },
+    { path: "/compose", changefreq: "monthly", priority: "0.9" },
     { path: "/journal", changefreq: "weekly", priority: "0.6" },
     ...journal.map((article) => ({
       path: `/journal/${article.slug}`,

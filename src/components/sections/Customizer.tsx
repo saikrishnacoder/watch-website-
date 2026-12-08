@@ -107,7 +107,12 @@ export function Customizer() {
             ))}
           </div>
 
-          <MagneticButton to="/boutique">Request this composition</MagneticButton>
+          <div className="customizer-actions">
+            <MagneticButton to="/compose">Compose it step by step</MagneticButton>
+            <MagneticButton to="/boutique" variant="ghost">
+              Request this composition
+            </MagneticButton>
+          </div>
         </Reveal>
       </div>
     </section>

@@ -109,7 +109,7 @@ describe("JSON-LD document", () => {
       assertReferencesResolve(nodes, route.path);
       assertAbsoluteUrls(nodes, route.path);
     }
-    expect(sitemapRoutes().length).toBe(50);
+    expect(sitemapRoutes().length).toBe(51);
   });
 
   it("never leaks the old placeholder origin", () => {

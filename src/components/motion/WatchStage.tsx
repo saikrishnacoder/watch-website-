@@ -1,6 +1,7 @@
 import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import type { WatchDesign } from "../../config/types";
+import { reportStage } from "../../lib/stage-load";
 import { buildWatchModel, watchClock, type WatchModel } from "../../lib/watch-model";
 import {
   QUALITY,
@@ -42,6 +43,9 @@ type Props = {
   railRef: RefObject<HTMLDivElement | null>;
   onChapter: (index: number) => void;
   onFail: () => void;
+  /** Draw the composed frame once and stop: no loop, no scroll choreography. */
+  still?: boolean;
+  onReady?: () => void;
 };
 
 const CHAPTERS = [0.2, 0.45, 0.68, 0.88];
@@ -64,10 +68,12 @@ export function WatchStage({
   railRef,
   onChapter,
   onFail,
+  still = false,
+  onReady,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const callbacks = useRef({ onChapter, onFail });
-  callbacks.current = { onChapter, onFail };
+  const callbacks = useRef({ onChapter, onFail, onReady });
+  callbacks.current = { onChapter, onFail, onReady };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -82,8 +88,19 @@ export function WatchStage({
     canvas.setAttribute("role", "img");
     canvas.setAttribute(
       "aria-label",
-      `${design.caseMetal} watch, rendered in three dimensions. Drag to turn it.`,
+      `${design.caseMetal} watch, rendered in three dimensions. Drag, or use the left and right arrow keys, to turn it.`,
     );
+    // Every pointer gesture on the stage has a keyboard equivalent: the canvas
+    // takes focus and the arrow keys turn the case in the same orbit a drag does.
+    canvas.tabIndex = 0;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const step = event.shiftKey ? 0.34 : 0.12;
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        pointer.spin += event.key === "ArrowLeft" ? -step : step;
+        event.preventDefault();
+      }
+    };
+    canvas.addEventListener("keydown", onKeyDown);
     host.appendChild(canvas);
 
     let renderer: THREE.WebGLRenderer;
@@ -104,8 +121,10 @@ export function WatchStage({
     const camera = createStudioCamera(1);
     const lights = installStudioLights(scene);
     const environment = installStudioEnvironment(renderer, scene, tier);
+    reportStage("environment");
     const model: WatchModel = buildWatchModel(design, tier);
     scene.add(model.root);
+    reportStage("model");
 
     // A dark plinth under the case so the watch has something to sit above.
     const plinth = new THREE.Mesh(
@@ -140,6 +159,7 @@ export function WatchStage({
     let renderCost = 0;
     let renderGap = 0;
     let lastRender = 0;
+    let drawn = false;
     let lastState = "";
 
     // Reveal: a spring from macro to the full case, started just after the
@@ -248,7 +268,7 @@ export function WatchStage({
       reveal.value = Math.min(1, reveal.value + reveal.velocity * delta);
       // A software rasteriser cannot carry a cinematic dolly, so it opens on
       // the composed frame instead: one draw, then the loop goes quiet.
-      const revealed = software ? 1 : now > revealStart ? reveal.value : 0;
+      const revealed = software || still ? 1 : now > revealStart ? reveal.value : 0;
       const revealEase = revealed * revealed * (3 - 2 * revealed);
       const wide = 1 - revealEase;
 
@@ -326,11 +346,26 @@ export function WatchStage({
         : "";
       if (now - lastRender >= renderGap && state !== lastState) {
         lastState = state;
+        const firstFrame = !drawn;
+        if (firstFrame) reportStage("frame");
         const started = performance.now();
         renderer.render(scene, camera);
         renderCost = renderCost * 0.6 + (performance.now() - started) * 0.4;
         lastRender = performance.now();
         renderGap = renderCost > 20 ? Math.min(480, renderCost * 3) : 0;
+        if (firstFrame) {
+          // The stage is only revealed once a real frame of the composed watch
+          // exists — the loader covers the empty canvas until this line runs.
+          drawn = true;
+          canvas.classList.add("is-ready");
+          reportStage("ready");
+          callbacks.current.onReady?.();
+          if (still) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+            return;
+          }
+        }
       }
 
       const nextChapter = CHAPTERS.filter((threshold) => p > threshold).length;
@@ -355,8 +390,10 @@ export function WatchStage({
     document.addEventListener("visibilitychange", onVisibility);
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointerleave", onLeave);
+    canvas.addEventListener("keydown", onKeyDown);
     canvas.style.touchAction = "pan-y";
 
+    reportStage("engine");
     frame = requestAnimationFrame(raf);
 
     return () => {
@@ -370,13 +407,14 @@ export function WatchStage({
       document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointerleave", onLeave);
+      canvas.removeEventListener("keydown", onKeyDown);
       disposeObject(scene);
       scene.environment = null;
       environment.dispose();
       renderer.dispose();
       canvas.remove();
     };
-  }, [design, quality, pinRef, trackRef, copyRef, railRef]);
+  }, [design, quality, pinRef, trackRef, copyRef, railRef, still]);
 
   return <div ref={hostRef} className="stage-canvas-host" />;
 }

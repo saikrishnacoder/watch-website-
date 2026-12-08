@@ -1,13 +1,15 @@
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { BlurTextReveal } from "../motion/BlurTextReveal";
 import { getProduct, site } from "../../config/site";
 import { useMotion } from "../../context/MotionContext";
 import { startRoomTone, type RoomTone } from "../../lib/room-tone";
-import { qualityFor } from "../../lib/watch-quality";
+import { qualityTier } from "../../lib/watch-quality";
 import { MagneticButton } from "../ui/MagneticButton";
 import { Picture } from "../ui/Picture";
+import { StageLoader } from "../ui/StageLoader";
+import { scheduleAfterPaint } from "../../lib/stage-load";
 import { WatchFace } from "../watch/WatchFace";
-import { ParticleField } from "../motion/ParticleField";
 
 const WatchStage = lazy(() =>
   import("../motion/WatchStage").then((module) => ({ default: module.WatchStage })),
@@ -33,11 +35,19 @@ const STAGE_CHAPTERS = [
 
 export function Hero() {
   const featured = getProduct(site.hero.featuredSlug) ?? site.products[0];
-  const { reduceMotion, canParallax, webgl, saveData, narrow, memory } = useMotion();
+  const { reduceMotion, canParallax, webgl, softwareGL, saveData, memory, cores, lowPower } =
+    useMotion();
   const [paused, setPaused] = useState(false);
   const [failed, setFailed] = useState(false);
   const [chapter, setChapter] = useState(0);
   const [tone, setTone] = useState<RoomTone | null>(null);
+  // The scene is built after the first paint, not before it: the headline is
+  // the LCP, so WebGL must never compete with it for the main thread.
+  const [armed, setArmed] = useState(false);
+  const [ready, setReady] = useState(false);
+  // Reduced motion gets a composed still — not a photograph — and a one-tap
+  // opt-in to the full motion. `still` is what the stage reads.
+  const [motionOn, setMotionOn] = useState(false);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
@@ -48,7 +58,10 @@ export function Hero() {
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 720], [0, quiet ? 0 : 160]);
   const scale = useTransform(scrollY, [0, 720], [1, quiet ? 1 : 1.08]);
-  const cinematic = webgl && !reduceMotion && !saveData && !failed;
+  // Devices too small to carry the scene get the still poster instead; nothing
+  // is downloaded and no GPU work is attempted for them.
+  const cinematic = webgl && !softwareGL && !saveData && !failed && !lowPower;
+  const still = reduceMotion && !motionOn;
 
   // Sound is opt-in: the room tone and tick only start from this click, and
   // stop for good when the toggle goes off.
@@ -63,6 +76,12 @@ export function Hero() {
 
   useEffect(() => () => tone?.stop(), [tone]);
 
+  useEffect(() => {
+    if (!cinematic) return;
+    // Build the renderer once the browser is idle, so the copy paints first.
+    return scheduleAfterPaint(() => setArmed(true));
+  }, [cinematic]);
+
   if (!cinematic) {
     return (
       <section className="cinema-hero" id="home">
@@ -76,7 +95,6 @@ export function Hero() {
           />
         </motion.div>
         <div className="cinema-veil" />
-        {!quiet && <ParticleField />}
         {!quiet && (
           <div className="hero-orbits" aria-hidden>
             <span className="anim-orbit">
@@ -116,18 +134,29 @@ export function Hero() {
     <section className="stage-track" id="home" ref={trackRef} aria-label="The Meridian, in three dimensions">
       <div className="stage-pin" ref={pinRef}>
         <div className="stage-glow" aria-hidden />
-        <Suspense fallback={null}>
-          <WatchStage
-            design={featured.design}
-            quality={qualityFor(narrow, memory)}
-            trackRef={trackRef}
-            pinRef={pinRef}
-            copyRef={copyRef}
-            railRef={railRef}
-            onChapter={setChapter}
-            onFail={() => setFailed(true)}
-          />
-        </Suspense>
+        <div className="stage-host-wrap" aria-busy={!ready} data-cursor="orbit">
+          {armed && (
+            <Suspense fallback={null}>
+              <WatchStage
+                design={featured.design}
+                quality={qualityTier({
+                  width: window.innerWidth,
+                  memory,
+                  cores,
+                })}
+                still={still}
+                onReady={() => setReady(true)}
+                trackRef={trackRef}
+                pinRef={pinRef}
+                copyRef={copyRef}
+                railRef={railRef}
+                onChapter={setChapter}
+                onFail={() => setFailed(true)}
+              />
+            </Suspense>
+          )}
+          {!ready && <StageLoader still={still} />}
+        </div>
         <div className="stage-scrim" aria-hidden />
 
         <div className="stage-copy" ref={copyRef}>
@@ -149,14 +178,16 @@ export function Hero() {
               </div>
             );
           })}
-          <div className={`stage-chapter stage-chapter-cta${chapter > 3 ? " is-active" : ""}`}>
-            <span className="stage-chapter-index">04</span>
-            <strong>Your register</strong>
-            <p>Case, dial, markers, strap. Compose it, then ask us to build it.</p>
-            <MagneticButton to="/finder" variant="ghost">
-              Compose yours
-            </MagneticButton>
-          </div>
+          {chapter > 3 && (
+            <div className="stage-chapter stage-chapter-cta is-active">
+              <span className="stage-chapter-index">04</span>
+              <strong>Your register</strong>
+              <p>Case, dial, markers, strap. Compose it, then ask us to build it.</p>
+              <MagneticButton to="/compose" variant="ghost">
+                Compose yours
+              </MagneticButton>
+            </div>
+          )}
         </div>
 
         <div className="stage-spec" aria-hidden>
@@ -186,8 +217,13 @@ export function Hero() {
           <span />
         </div>
         <div className="stage-hint" aria-hidden>
-          Scroll to open it · drag to turn
+          Scroll to open it · drag or arrow keys to turn
         </div>
+        {still && (
+          <button className="stage-motion" type="button" onClick={() => setMotionOn(true)}>
+            Enable motion
+          </button>
+        )}
       </div>
     </section>
   );
@@ -206,9 +242,16 @@ function HeroCopy({
     <>
       <div className="eyebrow">{site.hero.eyebrow}</div>
       <h1 className="display">
-        {site.hero.title} <em>{site.hero.accent}</em>
+        <BlurTextReveal as="span" mode="mask" delay={120}>
+          {site.hero.title}
+        </BlurTextReveal>{" "}
+        <BlurTextReveal as="em" mode="mask" delay={120 + site.hero.title.split(/\s+/).length * 60}>
+          {site.hero.accent}
+        </BlurTextReveal>
       </h1>
-      <p className="lede">{site.hero.body}</p>
+      <BlurTextReveal as="p" className="lede" mode="fade" stagger={14} delay={200}>
+        {site.hero.body}
+      </BlurTextReveal>
       <div className="hero-actions">
         <MagneticButton to={site.hero.primaryCta.href}>{site.hero.primaryCta.label}</MagneticButton>
         <MagneticButton variant="ghost" to={site.hero.secondaryCta.href}>

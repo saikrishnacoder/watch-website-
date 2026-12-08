@@ -32,7 +32,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
     skipRef.current?.focus();
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const timer = window.setTimeout(() => onSkip("complete"), 6400);
+    const timer = window.setTimeout(() => onSkip("complete"), 2400);
     const skip = () => onSkip("skip");
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -60,13 +60,18 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
     };
     window.addEventListener("keydown", onKey);
     // Any deliberate gesture closes the curtain too: a 6.4 s hold must never
-    // keep a visitor from reaching the page.
+    // keep a visitor from reaching the page. A pointerdown counts as one, and
+    // because the curtain ignores pointer events the same click still lands on
+    // whatever control was under it.
+    const onPointerDown = () => onSkip("skip");
+    window.addEventListener("pointerdown", onPointerDown);
     window.addEventListener("wheel", skip, { passive: true });
     window.addEventListener("touchmove", skip, { passive: true });
     return () => {
       document.body.style.overflow = previous;
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("wheel", skip);
       window.removeEventListener("touchmove", skip);
     };

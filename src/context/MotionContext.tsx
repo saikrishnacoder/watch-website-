@@ -30,7 +30,10 @@ export function MotionProvider({ children }: { children: ReactNode }) {
           saveData: false,
           slowNetwork: false,
           narrow: false,
+          cores: 4,
+          lowPower: true,
           webgl: false,
+          softwareGL: false,
           canHeavy: false,
           canParallax: false,
         }

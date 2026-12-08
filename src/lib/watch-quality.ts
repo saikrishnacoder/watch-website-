@@ -19,3 +19,23 @@ export function qualityFor(narrow: boolean, memory: number | undefined): WatchQu
   if (memory !== undefined && memory <= 4) return "medium";
   return "high";
 }
+
+/**
+ * The level of detail a device is served, from the three things that actually
+ * predict whether it can draw the scene: viewport class, memory and cores.
+ *
+ * Phones get the low-poly model, tablets the mid-poly one, desktops the full
+ * lathe. A phone with two gigabytes is not served the low tier at all — it
+ * gets the static fallback instead (see `DeviceCapabilities.lowPower`).
+ */
+export function qualityTier(view: {
+  width: number;
+  memory?: number;
+  cores: number;
+}): WatchQuality {
+  const scarce = (view.memory !== undefined && view.memory <= 4) || view.cores <= 4;
+  if (view.width < 768) return scarce ? "low" : "medium";
+  if (view.width < 1200 || view.cores <= 6) return "medium";
+  if (view.memory !== undefined && view.memory <= 4) return "medium";
+  return "high";
+}

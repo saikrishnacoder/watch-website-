@@ -1,5 +1,12 @@
 import * as THREE from "three";
 import type { WatchDesign } from "../config/types";
+import {
+  dialOptions,
+  markerOptions,
+  strapOptions,
+  type ConfiguratorState,
+  type ConfiguratorStepId,
+} from "../data/configurator";
 import { QUALITY, type WatchQuality } from "./watch-quality";
 
 /**
@@ -1030,4 +1037,327 @@ export function mixHex(from: string, to: string, amount: number) {
       .toString(16)
       .padStart(2, "0");
   return `#${channel(a.r, b.r)}${channel(a.g, b.g)}${channel(a.b, b.b)}`;
+}
+
+/* ------------------------------------------------------- configurator */
+
+export type ConfiguratorModel = {
+  root: THREE.Group;
+  /** Shared, swap-ready materials; the stage reads metal for depth-of-field cues. */
+  materials: { metal: THREE.MeshStandardMaterial; polished: THREE.MeshStandardMaterial };
+  apply: (state: ConfiguratorState) => void;
+  tick: (elapsed: number) => void;
+  dispose: () => void;
+};
+
+/**
+ * Where the camera stands for each step, in the model's own space. `spin` is
+ * applied to the watch, not the camera, so turning to the caseback keeps the
+ * light and reflections fixed — the object turns on the bench, not the lens.
+ */
+export const CONFIGURATOR_VIEWS: Record<
+  ConfiguratorStepId,
+  { position: [number, number, number]; target: [number, number, number]; spin: number }
+> = {
+  case: { position: [0, 0.3, 6.6], target: [0, 0, 0], spin: 0 },
+  dial: { position: [0, 0.12, 4.4], target: [0, 0, 0.04], spin: 0 },
+  markers: { position: [0.58, 0.82, 3.4], target: [0, 0.12, 0.05], spin: 0.16 },
+  strap: { position: [0.2, -0.3, 6.8], target: [0, -0.62, -0.4], spin: 0.52 },
+  engraving: { position: [0, 0.08, 4.4], target: [0, 0, -0.29], spin: Math.PI },
+};
+
+function makeCasebackTexture(size: number) {
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  if (!ctx) return { texture, draw: () => {} };
+
+  const draw = (engraving: string) => {
+    const c = size / 2;
+    const R = size / 2;
+    ctx.clearRect(0, 0, size, size);
+    const base = ctx.createRadialGradient(c - R * 0.25, c - R * 0.3, R * 0.1, c, c, R);
+    base.addColorStop(0, "#3a3125");
+    base.addColorStop(0.65, "#241d15");
+    base.addColorStop(1, "#15110c");
+    ctx.fillStyle = base;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = "rgba(201,168,108,0.34)";
+    ctx.lineWidth = Math.max(1, size / 300);
+    for (const radius of [0.9, 0.82, 0.5]) {
+      ctx.beginPath();
+      ctx.arc(c, c, R * radius, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(232,213,163,0.72)";
+    ctx.font = `500 ${Math.round(size * 0.048)}px 'Outfit', system-ui, sans-serif`;
+    ctx.fillText("MAISON HORLOGE", c, c - R * 0.42);
+    ctx.fillText("GENÈVE · 1924", c, c + R * 0.46);
+
+    if (engraving) {
+      const width = R * 0.98;
+      let fontSize = Math.round(size * 0.1);
+      ctx.font = `500 ${fontSize}px 'Cormorant Garamond', Georgia, serif`;
+      while (fontSize > size * 0.045 && ctx.measureText(engraving).width > width) {
+        fontSize -= Math.round(size * 0.004);
+        ctx.font = `500 ${fontSize}px 'Cormorant Garamond', Georgia, serif`;
+      }
+      // Engraved, not printed: a shadow above the letters and a lit lower edge.
+      ctx.fillStyle = "rgba(0,0,0,0.55)";
+      ctx.fillText(engraving, c, c + fontSize * 0.36 + size * 0.006);
+      ctx.fillStyle = "rgba(238,220,178,0.9)";
+      ctx.fillText(engraving, c, c + fontSize * 0.36);
+    } else {
+      ctx.fillStyle = "rgba(232,213,163,0.4)";
+      ctx.font = `italic 400 ${Math.round(size * 0.044)}px 'Cormorant Garamond', Georgia, serif`;
+      ctx.fillText("No engraving", c, c + R * 0.06);
+    }
+    ctx.font = `400 ${Math.round(size * 0.032)}px 'Outfit', system-ui, sans-serif`;
+    ctx.fillStyle = "rgba(232,213,163,0.5)";
+    ctx.fillText("H-12 · N° 001/192", c, c + R * 0.3);
+    texture.needsUpdate = true;
+  };
+
+  draw("");
+  return { texture, draw };
+}
+
+/**
+ * One geometry, every finish. Case metals are shared material references that
+ * are recoloured in place; dials are pre-rendered textures; markers and straps
+ * are built once each and toggled. Nothing is rebuilt and no model reloads
+ * when an option changes — a swap is a material assignment.
+ */
+export function buildConfiguratorModel(quality: WatchQuality = "high"): ConfiguratorModel {
+  const q = QUALITY[quality];
+  const root = new THREE.Group();
+  root.name = "configurator-watch";
+
+  const metal = METALS.steel;
+  const metalMaterial = new THREE.MeshStandardMaterial({
+    color: metal.color,
+    metalness: 1,
+    roughness: metal.roughness,
+    envMapIntensity: metal.env,
+  });
+  const polishedMaterial = metalMaterial.clone();
+  polishedMaterial.roughness = Math.max(0.06, metal.roughness - 0.09);
+  polishedMaterial.envMapIntensity = metal.env + 0.15;
+  const matteMetal = metalMaterial.clone();
+  matteMetal.roughness = 0.52;
+  matteMetal.envMapIntensity = 0.7;
+  const goldMaterial = new THREE.MeshStandardMaterial({
+    color: GOLD,
+    metalness: 1,
+    roughness: 0.18,
+    envMapIntensity: 1.2,
+  });
+  installGoldShimmer(goldMaterial);
+
+  const caseBand = new THREE.Group();
+  caseBand.name = "case";
+  caseBand.add(new THREE.Mesh(turnedCase(q.segments), metalMaterial));
+  caseBand.add(buildLugs(metalMaterial, q.segments));
+  caseBand.add(buildCrown(polishedMaterial));
+  root.add(caseBand);
+
+  const bezel = new THREE.Group();
+  bezel.name = "bezel";
+  let bezelStyle: WatchDesign["bezel"] | null = null;
+  const setBezel = (style: WatchDesign["bezel"]) => {
+    if (style === bezelStyle) return;
+    bezelStyle = style;
+    for (const child of [...bezel.children]) {
+      bezel.remove(child);
+      disposeTree(child);
+    }
+    bezel.add(buildBezel(style, metalMaterial, polishedMaterial, matteMetal, q.segments));
+  };
+  setBezel("fluted");
+  root.add(bezel);
+
+  const dialGroup = new THREE.Group();
+  dialGroup.name = "dial";
+  const dialBack = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.884, 0.884, 0.045, q.segments),
+    new THREE.MeshStandardMaterial({ color: 0x14110e, roughness: 0.7, metalness: 0.2 }),
+  );
+  dialBack.rotation.x = Math.PI / 2;
+  dialBack.position.z = -0.024;
+  dialGroup.add(dialBack);
+
+  const dialMaps = new Map<string, THREE.CanvasTexture>();
+  for (const option of dialOptions) {
+    dialMaps.set(
+      option.id,
+      makeDialTexture(baseDialDesign({ dial: option.hex, dialText: option.text }), q.dial),
+    );
+  }
+  const faceMaterial = new THREE.MeshStandardMaterial({
+    map: dialMaps.get(dialOptions[0].id) ?? null,
+    color: 0xffffff,
+    roughness: 0.58,
+    metalness: 0.12,
+    envMapIntensity: 0.55,
+  });
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.884, q.segments), faceMaterial);
+  face.position.z = 0.001;
+  dialGroup.add(face);
+
+  const markerGroups = new Map<string, THREE.Group>();
+  for (const option of markerOptions) {
+    const group = buildIndices(baseDialDesign({ markers: option.id }), polishedMaterial, q.segments);
+    group.visible = false;
+    markerGroups.set(option.id, group);
+    dialGroup.add(group);
+  }
+
+  const meridian = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.3, 0.005), goldMaterial);
+  meridian.position.set(0, 0.6, 0.006);
+  dialGroup.add(meridian);
+  root.add(dialGroup);
+
+  const hands = new THREE.Group();
+  hands.name = "hands";
+  const { group: handGroup, secondHand } = buildHands(baseDialDesign(), polishedMaterial, goldMaterial);
+  hands.add(handGroup);
+  hands.position.z = 0.012;
+  root.add(hands);
+
+  const crystal = buildCrystal(q.segments, q.shadow > 0);
+  root.add(crystal);
+
+  const strapGroups = new Map<string, THREE.Group>();
+  for (const option of strapOptions) {
+    const group = new THREE.Group();
+    buildStrap(
+      group,
+      baseDialDesign({ strap: option.style, strapColor: option.color, caseMetal: "steel" }),
+      metalMaterial,
+      q,
+    );
+    if (option.style === "bracelet") {
+      group.traverse((child) => {
+        if (child instanceof THREE.Mesh) child.material = polishedMaterial;
+      });
+    }
+    group.visible = false;
+    strapGroups.set(option.id, group);
+    root.add(group);
+  }
+
+  const movement = new THREE.Group();
+  movement.name = "movement";
+  const calibre = buildMovement(baseDialDesign(), q);
+  movement.add(calibre.group);
+  root.add(movement);
+
+  const caseback = makeCasebackTexture(Math.min(512, q.dial));
+  const casebackMesh = new THREE.Mesh(
+    new THREE.CircleGeometry(0.3, q.segments),
+    new THREE.MeshStandardMaterial({
+      map: caseback.texture,
+      metalness: 0.9,
+      roughness: 0.46,
+      envMapIntensity: 0.9,
+    }),
+  );
+  casebackMesh.position.z = -0.299;
+  casebackMesh.rotation.y = Math.PI;
+  root.add(casebackMesh);
+
+  let engraving = "";
+
+  const apply = (state: ConfiguratorState) => {
+    const finish = METALS[state.case] ?? METALS.steel;
+    for (const material of [metalMaterial, polishedMaterial, matteMetal]) {
+      material.color.setHex(finish.color);
+    }
+    metalMaterial.roughness = finish.roughness;
+    polishedMaterial.roughness = Math.max(0.06, finish.roughness - 0.09);
+    polishedMaterial.envMapIntensity = finish.env + 0.15;
+    metalMaterial.envMapIntensity = finish.env;
+    matteMetal.roughness = state.case === "black" ? 0.42 : 0.52;
+    matteMetal.envMapIntensity = state.case === "black" ? 0.8 : 0.7;
+
+    const design = dialOptions.find((option) => option.id === state.dial);
+    setBezel(
+      state.case === "black"
+        ? "ceramic"
+        : state.case === "steel" && state.strap === "bracelet-steel"
+          ? "tachymeter"
+          : "fluted",
+    );
+    const map = dialMaps.get(state.dial) ?? dialMaps.get(dialOptions[0].id);
+    if (map && faceMaterial.map !== map) {
+      faceMaterial.map = map;
+      faceMaterial.needsUpdate = true;
+    }
+    if (design) faceMaterial.userData.dialId = design.id;
+
+    for (const [id, group] of markerGroups) group.visible = id === state.markers;
+    for (const [id, group] of strapGroups) group.visible = id === state.strap;
+
+    const text = state.engraving.trim();
+    if (text !== engraving) {
+      engraving = text;
+      caseback.draw(text);
+    }
+  };
+
+  apply({
+    case: "steel",
+    dial: dialOptions[0].id,
+    markers: markerOptions[0].id,
+    strap: strapOptions[0].id,
+    engraving: "",
+  });
+
+  return {
+    root,
+    materials: { metal: metalMaterial, polished: polishedMaterial },
+    apply,
+    tick: (elapsed: number) => {
+      secondHand.rotation.z = -((elapsed / 60) * Math.PI * 2) % (Math.PI * 2);
+      calibre.tick(elapsed);
+    },
+    dispose: () => {
+      disposeTree(root);
+      for (const map of dialMaps.values()) map.dispose();
+      caseback.texture.dispose();
+      metalMaterial.dispose();
+      polishedMaterial.dispose();
+      matteMetal.dispose();
+      goldMaterial.dispose();
+    },
+  };
+}
+
+function baseDialDesign(overrides: Partial<WatchDesign> = {}): WatchDesign {
+  return {
+    caseMetal: "steel",
+    dial: dialOptions[0].hex,
+    dialText: dialOptions[0].text,
+    markers: "baton",
+    hands: "dauphine",
+    bezel: "fluted",
+    strap: "leather",
+    strapColor: "#2a1f18",
+    ...overrides,
+  };
+}
+
+function disposeTree(object: THREE.Object3D) {
+  // Materials are shared across meshes and owned by the model, so only the
+  // geometry each mesh carries is released here.
+  object.traverse((child) => {
+    if (child instanceof THREE.Mesh) child.geometry.dispose();
+  });
 }

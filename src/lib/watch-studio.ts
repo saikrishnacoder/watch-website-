@@ -30,17 +30,23 @@ export function isSoftwareRenderer(renderer: THREE.WebGLRenderer) {
   }
 }
 
-export function createStudioRenderer(canvas: HTMLCanvasElement, quality: WatchQuality) {
+export function createStudioRenderer(
+  canvas: HTMLCanvasElement,
+  quality: WatchQuality,
+  options: { preserveDrawingBuffer?: boolean } = {},
+) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: quality !== "low",
     alpha: true,
     powerPreference: "high-performance",
     stencil: false,
+    preserveDrawingBuffer: options.preserveDrawingBuffer ?? false,
   });
   const software = isSoftwareRenderer(renderer);
+  // Never above 2, which is the device pixel ratio ceiling the 3D budget allows.
   renderer.setPixelRatio(
-    software ? 0.5 : Math.min(window.devicePixelRatio || 1, QUALITY[quality].dpr),
+    software ? 0.5 : Math.min(window.devicePixelRatio || 1, 2, QUALITY[quality].dpr),
   );
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;

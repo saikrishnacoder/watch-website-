@@ -15,6 +15,7 @@ const SECONDARY_LINKS = [
   { to: "/atelier", label: "The Atelier" },
   { to: "/services", label: "Services" },
   { to: "/heritage", label: "Heritage" },
+  { to: "/compose", label: "Compose" },
   { to: "/compare", label: "Compare" },
 ];
 
@@ -108,7 +109,7 @@ export function Navbar() {
 
   return (
     <header className="site-header" ref={headerRef} onBlur={onHeaderBlur}>
-      <div className="utility-bar">
+      <div className={`utility-bar ${hidden && !menuOpen ? "is-hidden" : ""}`}>
         <span>{site.brand.seal}</span>
         <div>
           <NavLink to="/finder">Watch Finder</NavLink>

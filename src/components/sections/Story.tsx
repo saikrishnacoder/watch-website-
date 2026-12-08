@@ -1,4 +1,5 @@
 import { site } from "../../config/site";
+import { imageVariant } from "../../lib/images";
 import { MagneticButton } from "../ui/MagneticButton";
 import { Reveal } from "../ui/Reveal";
 
@@ -11,7 +12,7 @@ export function Story() {
             className="story-image"
             role="img"
             aria-label={site.story.imageAlt}
-            style={{ backgroundImage: `url(${site.story.image})` }}
+            style={{ backgroundImage: `image-set(url("${imageVariant(site.story.image, 832, "avif")}") 1x, url("${imageVariant(site.story.image, 480, "avif")}") 0.6x)` }}
           />
         </Reveal>
         <Reveal delay={0.1}>

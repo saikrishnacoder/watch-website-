@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { site } from "./config/site";
 import { CartDrawer } from "./components/layout/CartDrawer";
 import { CompareBar } from "./components/layout/CompareBar";
@@ -10,6 +10,7 @@ import { Footer } from "./components/layout/Footer";
 import { Navbar } from "./components/layout/Navbar";
 import { Preloader } from "./components/layout/Preloader";
 import { SearchOverlay } from "./components/layout/SearchOverlay";
+import { RouteWipe } from "./components/motion/RouteWipe";
 import { SkipLink } from "./components/layout/SkipLink";
 import { CabinetProvider } from "./context/CabinetContext";
 import { CartProvider } from "./context/CartContext";
@@ -36,6 +37,7 @@ const Journal = lazy(() => import("./pages/Journal").then((m) => ({ default: m.J
 const JournalArticle = lazy(() => import("./pages/JournalArticle").then((m) => ({ default: m.JournalArticle })));
 const Maison = lazy(() => import("./pages/Maison").then((m) => ({ default: m.Maison })));
 const MotionLab = lazy(() => import("./pages/MotionLab").then((m) => ({ default: m.MotionLab })));
+const Configurator = lazy(() => import("./pages/Configurator").then((m) => ({ default: m.Configurator })));
 const NotFound = lazy(() => import("./pages/NotFound").then((m) => ({ default: m.NotFound })));
 const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.Privacy })));
 const Product = lazy(() => import("./pages/Product").then((m) => ({ default: m.Product })));
@@ -92,8 +94,10 @@ function AppShell() {
         <UIProvider>
           <div className="app-shell">
             <SkipLink />
+            <CookieBanner />
             <BootSequence />
             <CustomCursor />
+            <RouteWipe />
             <Navbar />
             <SearchOverlay />
             <CartDrawer />
@@ -103,10 +107,10 @@ function AppShell() {
                 id="main"
                 tabIndex={-1}
                 key={location.pathname}
-                initial={quiet || firstPaint.current ? false : { opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={quiet ? undefined : { opacity: 0, y: -12 }}
-                transition={quiet ? { duration: 0 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                initial={false}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={quiet ? { duration: 0 } : { duration: 0.22, ease: "easeIn" }}
               >
                 <Suspense fallback={<div className="route-pending" aria-busy="true" />}>
                   <Routes location={location}>
@@ -125,6 +129,8 @@ function AppShell() {
                     <Route path="/heritage" element={<Heritage />} />
                     <Route path="/atelier" element={<Atelier />} />
                     <Route path="/motion" element={<MotionLab />} />
+                    <Route path="/compose" element={<Configurator />} />
+                    <Route path="/configurator" element={<Navigate to="/compose" replace />} />
                     <Route path="/boutique" element={<Boutique />} />
                     <Route path="/privacy" element={<Privacy />} />
                     <Route path="*" element={<NotFound />} />
@@ -133,7 +139,6 @@ function AppShell() {
               </motion.main>
             </AnimatePresence>
             <Footer />
-            <CookieBanner />
           </div>
         </UIProvider>
       </CabinetProvider>
@@ -143,6 +148,7 @@ function AppShell() {
 
 function BootSequence() {
   const location = useLocation();
+  const { softwareGL } = useMotion();
   const booted = useRef(false);
   const [painted, setPainted] = useState(false);
 
@@ -150,8 +156,13 @@ function BootSequence() {
   // page once, so the preloader and intro cannot delay first contentful paint.
   useEffect(() => {
     let second = 0;
+    const started = performance.now();
     const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => setPainted(true));
+      second = requestAnimationFrame(() => {
+        // On a slow device the curtain would land after the page is already
+        // readable and only sit in front of it, so it is skipped instead.
+        if (performance.now() - started < 900) setPainted(true);
+      });
     });
     return () => {
       cancelAnimationFrame(first);
@@ -161,6 +172,6 @@ function BootSequence() {
 
   // The home page goes straight from first paint to the hero: no splash curtain
   // in front of the largest-contentful element.
-  if (!painted || booted.current || location.pathname === "/") return null;
+  if (!painted || booted.current || softwareGL || location.pathname === "/") return null;
   return <Preloader />;
 }

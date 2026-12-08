@@ -101,7 +101,7 @@ export const site = {
     accent: "composed.",
     body: "Independent Geneva watchmaking since 1924. Five lines, one gold meridian at 12. Watches for those who measure life in moments, not minutes.",
     primaryCta: { label: "Find your watch", href: "/finder" },
-    secondaryCta: { label: "Explore the collection", href: "/collection" },
+    secondaryCta: { label: "Compose yours", href: "/compose" },
     featuredSlug: "chronograph-one",
     image: photos.cinematic,
   },
