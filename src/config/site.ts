@@ -154,9 +154,8 @@ export const site = {
       "HORLOGE was founded in Geneva in 1924 around a single idea: time should be composed, not merely counted. The gold meridian at 12 is that idea, drawn on every dial.",
       "Five lines — Heritage, Chronograph, Diver, Imperial, Meridian — share one mark, one city, and a refusal to rush the finishing.",
     ],
-    image:
-      "https://images.unsplash.com/photo-1523170335258-f5ed11844a49?auto=format&fit=crop&w=1400&q=80",
-    imageAlt: "Close study of a luxury watch dial",
+    image: "/generated/dial-three.jpg",
+    imageAlt: "Close study of the gold meridian on an ivory dial",
   },
 
   atelier: {
@@ -188,17 +187,17 @@ export const site = {
     ],
     gallery: [
       {
-        src: "https://images.unsplash.com/photo-1614164185128-e4ec99c436d7?auto=format&fit=crop&w=1200&q=80",
+        src: "/generated/atelier-bench.jpg",
         alt: "Watchmaker at the bench",
         caption: "The bench",
       },
       {
-        src: "https://images.unsplash.com/photo-1539874754764-5a96559165b0?auto=format&fit=crop&w=1200&q=80",
+        src: "/generated/extreme-calibre.jpg",
         alt: "Watch movement macro",
         caption: "The calibre",
       },
       {
-        src: "https://images.unsplash.com/photo-1509048191080-d2984bad6ae5?auto=format&fit=crop&w=1200&q=80",
+        src: "/generated/low-wrist.jpg",
         alt: "Wristwatch in natural light",
         caption: "The wrist",
       },
@@ -254,17 +253,17 @@ export const site = {
     {
       title: "Evening gold",
       caption: "Imperial Gold photographed at dusk, Place de la Fusterie.",
-      src: "https://images.unsplash.com/photo-1524592094714-0f0654e20314?auto=format&fit=crop&w=1400&q=80",
+      src: "/generated/journal-gold.jpg",
     },
     {
       title: "Apex, in motion",
       caption: "The sport line, built for the commute and the coast.",
-      src: "https://images.unsplash.com/photo-1522312346375-d1a52e2b99b3?auto=format&fit=crop&w=1400&q=80",
+      src: "/generated/case-profile.jpg",
     },
     {
       title: "Noir study",
       caption: "A midnight dial under atelier lamps.",
-      src: "https://images.unsplash.com/photo-1547996160-81dfa63595aa?auto=format&fit=crop&w=1400&q=80",
+      src: "/generated/strap-detail.jpg",
     },
   ],
 

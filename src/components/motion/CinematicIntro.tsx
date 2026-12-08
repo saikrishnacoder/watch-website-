@@ -39,6 +39,20 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
         onSkip("skip");
         return;
       }
+      // Keyboard scrolling is as deliberate as a wheel gesture: a visitor who
+      // presses End or Page Down must not be left behind a locked curtain.
+      if (
+        event.key === "End" ||
+        event.key === "Home" ||
+        event.key === "PageDown" ||
+        event.key === "PageUp" ||
+        event.key === "ArrowDown" ||
+        event.key === "ArrowUp" ||
+        event.key === " "
+      ) {
+        onSkip("skip");
+        return;
+      }
       if (event.key === "Tab") {
         event.preventDefault();
         skipRef.current?.focus();

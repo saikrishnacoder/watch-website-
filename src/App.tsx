@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { site } from "./config/site";
@@ -11,13 +11,11 @@ import { Navbar } from "./components/layout/Navbar";
 import { Preloader } from "./components/layout/Preloader";
 import { SearchOverlay } from "./components/layout/SearchOverlay";
 import { SkipLink } from "./components/layout/SkipLink";
-import { CinematicIntro } from "./components/motion/CinematicIntro";
 import { CabinetProvider } from "./context/CabinetContext";
 import { CartProvider } from "./context/CartContext";
 import { ConsentProvider } from "./context/ConsentContext";
 import { MotionProvider, useMotion } from "./context/MotionContext";
 import { UIProvider } from "./context/UIContext";
-import { track } from "./lib/analytics";
 import { useSeo } from "./lib/seo";
 import { Home } from "./pages/Home";
 
@@ -44,8 +42,6 @@ const Product = lazy(() => import("./pages/Product").then((m) => ({ default: m.P
 const Services = lazy(() => import("./pages/Services").then((m) => ({ default: m.Services })));
 const WatchFinder = lazy(() => import("./pages/WatchFinder").then((m) => ({ default: m.WatchFinder })));
 const Wishlist = lazy(() => import("./pages/Wishlist").then((m) => ({ default: m.Wishlist })));
-
-const INTRO_KEY = "horloge-intro";
 
 export default function App() {
   return (
@@ -147,13 +143,8 @@ function AppShell() {
 
 function BootSequence() {
   const location = useLocation();
-  const { canParallax, saveData } = useMotion();
   const booted = useRef(false);
   const [painted, setPainted] = useState(false);
-  const [intro, setIntro] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return window.location.pathname === "/" && sessionStorage.getItem(INTRO_KEY) !== "done";
-  });
 
   // The opening curtain is mounted only after the browser has painted the real
   // page once, so the preloader and intro cannot delay first contentful paint.
@@ -167,31 +158,6 @@ function BootSequence() {
       cancelAnimationFrame(second);
     };
   }, []);
-
-  const dismiss = useCallback((reason: "skip" | "complete") => {
-    sessionStorage.setItem(INTRO_KEY, "done");
-    track(reason === "skip" ? "intro_skip" : "intro_complete");
-    booted.current = true;
-    setIntro(false);
-    requestAnimationFrame(() => {
-      document.getElementById("main")?.focus({ preventScroll: true });
-    });
-  }, []);
-
-  useEffect(() => {
-    if (location.pathname !== "/") setIntro(false);
-  }, [location.pathname]);
-
-  useEffect(() => {
-    if (intro && (!canParallax || saveData)) {
-      sessionStorage.setItem(INTRO_KEY, "done");
-      setIntro(false);
-    }
-  }, [intro, canParallax, saveData]);
-
-  if (intro && painted && canParallax && !saveData && location.pathname === "/") {
-    return <CinematicIntro open onSkip={dismiss} />;
-  }
 
   // The home page goes straight from first paint to the hero: no splash curtain
   // in front of the largest-contentful element.

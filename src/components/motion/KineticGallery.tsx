@@ -30,7 +30,7 @@ export function KineticGallery({ featured }: KineticGalleryProps) {
             <object data={`/animations/${file}`} type="image/svg+xml" aria-label={TITLES[file] ?? file} />
           )}
           <figcaption>
-            <span className="product-line">Python</span>
+            <span className="product-line">Motion study</span>
             <strong>{TITLES[file] ?? file}</strong>
           </figcaption>
         </figure>

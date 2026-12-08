@@ -9,21 +9,25 @@ export function Marquee() {
   const stop = reduceMotion || paused;
 
   return (
-    <div className={`marquee ${stop ? "is-paused" : ""}`}>
-      <div className="marquee-track" aria-hidden={stop}>
-        {items.map((item, index) => (
-          <span key={`${item}-${index}`}>{item}</span>
-        ))}
+    <div className="marquee-wrap">
+      <div className={`marquee ${stop ? "is-paused" : ""}`}>
+        <div className="marquee-track" aria-hidden={stop}>
+          {items.map((item, index) => (
+            <span key={`${item}-${index}`}>{item}</span>
+          ))}
+        </div>
+        <p className="visually-hidden">{site.marquee.join(" · ")}</p>
       </div>
-      <p className="visually-hidden">{site.marquee.join(" · ")}</p>
-      <button
-        type="button"
-        className="marquee-pause"
-        onClick={() => setPaused((value) => !value)}
-        aria-pressed={stop}
-      >
-        {stop ? "Play ticker" : "Pause ticker"}
-      </button>
+      <div className="marquee-control">
+        <button
+          type="button"
+          className="marquee-pause"
+          onClick={() => setPaused((value) => !value)}
+          aria-pressed={stop}
+        >
+          {stop ? "Play ticker" : "Pause ticker"}
+        </button>
+      </div>
     </div>
   );
 }

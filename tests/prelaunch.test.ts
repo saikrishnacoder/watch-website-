@@ -228,3 +228,34 @@ describe("pre-launch: contact details", () => {
     for (const house of boutiques) expect(html, house.id).toContain(`${house.city} — ${house.address}`);
   });
 });
+
+describe("pre-launch: the consent banner never covers the hero", () => {
+  const css = readFileSync(path.join(ROOT, "src/index.css"), "utf8");
+
+  it("reserves the banner's published height under the photographic hero", () => {
+    const rules = css.match(/\.cinema-hero\s*\{[^}]*\}/g) ?? [];
+    expect(rules.some((rule) => /var\(--consent-h/.test(rule))).toBe(true);
+  });
+
+  it("closes the banner's own height below the lead copy", () => {
+    const banner = readFileSync(path.join(ROOT, "src/components/layout/CookieBanner.tsx"), "utf8");
+    expect(banner).toMatch(/--consent-h/);
+  });
+});
+
+describe("pre-launch: the 3D stage survives a software rasteriser", () => {
+  it("recognises SwiftShader and llvmpipe, and leaves a real GPU alone", async () => {
+    const { isSoftwareRenderer } = await import("../src/lib/watch-studio");
+    const fake = (name: string) =>
+      ({
+        getContext: () => ({
+          RENDERER: 1,
+          getExtension: () => ({ UNMASKED_RENDERER_WEBGL: 2 }),
+          getParameter: () => name,
+        }),
+      }) as never;
+    expect(isSoftwareRenderer(fake("Google SwiftShader"))).toBe(true);
+    expect(isSoftwareRenderer(fake("llvmpipe (LLVM 15.0.7, 256 bits)"))).toBe(true);
+    expect(isSoftwareRenderer(fake("Apple M3 Pro"))).toBe(false);
+  });
+});

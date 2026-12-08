@@ -1,12 +1,39 @@
+import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useConsent } from "../../context/ConsentContext";
 
 export function CookieBanner() {
   const { consent, acceptAll, essentialOnly } = useConsent();
-  if (consent !== "unset") return null;
+  const ref = useRef<HTMLDivElement>(null);
+  const open = consent === "unset";
+
+  useEffect(() => {
+    const banner = ref.current;
+    const root = document.documentElement;
+    if (!open || !banner) {
+      root.style.removeProperty("--consent-h");
+      return;
+    }
+    const set = () => root.style.setProperty("--consent-h", `${Math.round(banner.offsetHeight) + 32}px`);
+    set();
+    const observer = new ResizeObserver(set);
+    observer.observe(banner);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--consent-h");
+    };
+  }, [open]);
+
+  if (!open) return null;
 
   return (
-    <div className="cookie-banner" role="dialog" aria-labelledby="cookie-title" aria-describedby="cookie-copy">
+    <div
+      className="cookie-banner"
+      ref={ref}
+      role="dialog"
+      aria-labelledby="cookie-title"
+      aria-describedby="cookie-copy"
+    >
       <div>
         <h2 id="cookie-title">Cookies</h2>
         <p id="cookie-copy">

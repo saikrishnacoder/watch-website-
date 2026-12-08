@@ -77,16 +77,7 @@
     </script>
     <!-- Primary body face, self-hosted latin subset (32 kB): ready before first paint. -->
     <link rel="preload" href="/fonts/outfit-var.woff2" as="font" type="font/woff2" crossorigin />
-    <!-- Hero art: preloaded because it is the first viewport's LCP candidate. -->
-    <link
-      rel="preload"
-      as="image"
-      type="image/avif"
-      href="/generated/atelier-bench-832.avif"
-      imagesrcset="/generated/atelier-bench-320.avif 320w, /generated/atelier-bench-480.avif 480w, /generated/atelier-bench-640.avif 640w, /generated/atelier-bench-832.avif 832w"
-      imagesizes="100vw"
-      fetchpriority="high"
-    />
+    <!-- The first viewport is the 3D stage, so no photo competes with it for first paint. -->
   </head>
   <body>
     <form name="newsletter" netlify netlify-honeypot="bot-field" hidden>
