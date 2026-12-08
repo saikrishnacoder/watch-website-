@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { formatPrice, site } from "../../config/site";
@@ -11,13 +11,40 @@ export function CartDrawer() {
   const { cartOpen, setCartOpen } = useUI();
   const { lines, total, setQty, remove } = useCart();
 
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+
   useEffect(() => {
     if (!cartOpen) return;
+    returnFocus.current = document.activeElement as HTMLElement | null;
+    const close = drawerRef.current?.querySelector<HTMLElement>(".icon-btn");
+    close?.focus();
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setCartOpen(false);
+      if (event.key === "Escape") {
+        setCartOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !drawerRef.current) return;
+      const focusables = Array.from(
+        drawerRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      returnFocus.current?.focus();
+    };
   }, [cartOpen, setCartOpen]);
 
   return (
@@ -32,6 +59,7 @@ export function CartDrawer() {
             onClick={() => setCartOpen(false)}
           />
           <motion.aside
+            ref={drawerRef}
             className="drawer"
             role="dialog"
             aria-modal="true"
@@ -58,9 +86,21 @@ export function CartDrawer() {
                       <h3>{product.name}</h3>
                       <p>{formatPrice(product.price)}</p>
                       <div className="qty">
-                        <button onClick={() => setQty(product.slug, qty - 1)}>-</button>
+                        <button
+                          type="button"
+                          aria-label={`Decrease quantity of ${product.name}`}
+                          onClick={() => setQty(product.slug, qty - 1)}
+                        >
+                          -
+                        </button>
                         <span>{qty}</span>
-                        <button onClick={() => setQty(product.slug, qty + 1)}>+</button>
+                        <button
+                          type="button"
+                          aria-label={`Increase quantity of ${product.name}`}
+                          onClick={() => setQty(product.slug, qty + 1)}
+                        >
+                          +
+                        </button>
                       </div>
                     </div>
                     <button className="icon-btn" onClick={() => remove(product.slug)} aria-label="Remove">

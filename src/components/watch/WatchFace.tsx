@@ -11,6 +11,8 @@ export type WatchFaceProps = {
   strap: StrapStyle;
   strapColor: string;
   brand?: string;
+  /** Purely decorative copy of the drawing: hidden from assistive tech. */
+  decorative?: boolean;
   chronograph?: boolean;
   dateWindow?: boolean;
   animate?: boolean;
@@ -42,6 +44,7 @@ export function WatchFace({
   chronograph = false,
   dateWindow = true,
   animate = true,
+  decorative = false,
   className,
   hours = 10,
   minutes = 10,
@@ -61,8 +64,9 @@ export function WatchFace({
       width={size}
       height={size * (420 / 280)}
       className={className}
-      role="img"
-      aria-label={`${brand} watch`}
+      role={decorative ? undefined : "img"}
+      aria-label={decorative ? undefined : `${brand} watch`}
+      aria-hidden={decorative ? true : undefined}
     >
       <defs>
         <radialGradient id={`dial-${id}`} cx="42%" cy="32%" r="70%">
@@ -254,29 +258,33 @@ export function WatchFace({
           );
         })}
 
-        <text
-          x={cx}
-          y={cy - 28}
-          textAnchor="middle"
-          fill={dialText}
-          fontSize="9"
-          letterSpacing="3"
-          fontFamily="Outfit, sans-serif"
-        >
-          {brand}
-        </text>
-        <text
-          x={cx}
-          y={cy - 16}
-          textAnchor="middle"
-          fill={dialText}
-          opacity="0.55"
-          fontSize="6"
-          letterSpacing="2"
-          fontFamily="Outfit, sans-serif"
-        >
-          GENÈVE
-        </text>
+        {brand ? (
+          <>
+            <text
+              x={cx}
+              y={cy - 28}
+              textAnchor="middle"
+              fill={dialText}
+              fontSize="9"
+              letterSpacing="3"
+              fontFamily="Outfit, sans-serif"
+            >
+              {brand}
+            </text>
+            <text
+              x={cx}
+              y={cy - 16}
+              textAnchor="middle"
+              fill={dialText}
+              opacity="0.55"
+              fontSize="6"
+              letterSpacing="2"
+              fontFamily="Outfit, sans-serif"
+            >
+              GENÈVE
+            </text>
+          </>
+        ) : null}
         <polygon
           points={`${cx},${cy - 86} ${cx - 4},${cy - 76} ${cx + 4},${cy - 76}`}
           fill="#c9a86c"

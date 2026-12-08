@@ -1,12 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import { motion, useScroll, useSpring } from "framer-motion";
 import { BrandMark } from "../brand/BrandMark";
+import { Picture } from "../ui/Picture";
 import { site } from "../../config/site";
 import { useCabinet } from "../../context/CabinetContext";
 import { useCart } from "../../context/CartContext";
 import { useMotion } from "../../context/MotionContext";
 import { useUI } from "../../context/UIContext";
+
+const SECONDARY_LINKS = [
+  { to: "/", label: "Home" },
+  { to: "/journal", label: "Journal" },
+  { to: "/atelier", label: "The Atelier" },
+  { to: "/services", label: "Services" },
+  { to: "/heritage", label: "Heritage" },
+  { to: "/compare", label: "Compare" },
+];
 
 export function Navbar() {
   const { count } = useCart();
@@ -19,6 +29,10 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mega, setMega] = useState(false);
   const location = useLocation();
+  const headerRef = useRef<HTMLDivElement>(null);
+  const navListRef = useRef<HTMLUListElement>(null);
+  const burgerRef = useRef<HTMLButtonElement>(null);
+  const watchesRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
@@ -37,8 +51,63 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", onScroll);
   }, [mega]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+    const first = navListRef.current?.querySelector<HTMLElement>("a, button");
+    first?.focus();
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, [menuOpen]);
+
+  const closeMenu = () => {
+    setMenuOpen(false);
+    setMega(false);
+    burgerRef.current?.focus();
+  };
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      if (mega) {
+        setMega(false);
+        watchesRef.current?.focus();
+        return;
+      }
+      if (menuOpen) closeMenu();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mega, menuOpen]);
+
+  const onHeaderBlur = (event: React.FocusEvent<HTMLDivElement>) => {
+    if (!headerRef.current) return;
+    const next = event.relatedTarget as Node | null;
+    if (next && !headerRef.current.contains(next)) setMega(false);
+  };
+
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLUListElement>) => {
+    if (event.key !== "Tab" || !menuOpen || !navListRef.current) return;
+    const focusables = Array.from(
+      navListRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'),
+    ).filter((el) => el.offsetParent !== null);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey && active === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && active === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   return (
-    <>
+    <header className="site-header" ref={headerRef} onBlur={onHeaderBlur}>
       <div className="utility-bar">
         <span>{site.brand.seal}</span>
         <div>
@@ -54,112 +123,118 @@ export function Navbar() {
           </button>
         </div>
       </div>
-      <header
+      <div
         className={`nav ${scrolled || mega ? "is-scrolled" : ""} ${hidden && !menuOpen ? "is-hidden" : ""}`}
         onMouseLeave={() => setMega(false)}
       >
         <BrandMark />
-        <ul className="nav-links">
-          <li>
-            <button className={mega ? "active" : ""} onMouseEnter={() => setMega(true)}>
-              Watches
-            </button>
-          </li>
-          <li>
-            <NavLink to="/finder">Watch Finder</NavLink>
-          </li>
-          <li>
-            <NavLink to="/maison">World of {site.brand.name}</NavLink>
-          </li>
-          <li>
-            <NavLink to="/boutique">Boutiques</NavLink>
-          </li>
-        </ul>
+        <nav className="nav-primary" aria-label="Main">
+          <ul
+            id="primary-nav"
+            ref={navListRef}
+            className={`nav-links ${menuOpen ? "is-open" : ""}`}
+            onKeyDown={onListKeyDown}
+          >
+            <li>
+              <button
+                ref={watchesRef}
+                type="button"
+                className={mega ? "active" : ""}
+                aria-expanded={mega}
+                aria-controls="nav-mega"
+                onClick={() => setMega((open) => !open)}
+                onMouseEnter={() => setMega(true)}
+              >
+                Watches
+              </button>
+              {mega && (
+                <div className="mega" id="nav-mega">
+                  {site.collectionLines.map((line) => (
+                    <NavLink key={line.slug} to={`/collection/${line.slug}`} className="mega-card">
+                      <Picture src={line.image} alt="" sizes="180px" />
+                      <div>
+                        <strong>{line.name}</strong>
+                        <span>{line.tagline}</span>
+                      </div>
+                    </NavLink>
+                  ))}
+                  <div className="mega-links">
+                    <NavLink to="/collection">All watches</NavLink>
+                    <NavLink to="/finder">Watch Finder</NavLink>
+                    <NavLink to="/find">Find your watch</NavLink>
+                    <NavLink to="/compare">Compare</NavLink>
+                    <NavLink to="/journal">Journal</NavLink>
+                    <NavLink to="/maison">The maison</NavLink>
+                    <NavLink to="/heritage">Heritage</NavLink>
+                    <NavLink to="/motion">Motion studies</NavLink>
+                  </div>
+                </div>
+              )}
+            </li>
+            <li>
+              <NavLink to="/finder">Watch Finder</NavLink>
+            </li>
+            <li>
+              <NavLink to="/maison">World of {site.brand.name}</NavLink>
+            </li>
+            <li>
+              <NavLink to="/boutique">Boutiques</NavLink>
+            </li>
+            <li className="nav-secondary">
+              <ul>
+                {SECONDARY_LINKS.map((link) => (
+                  <li key={link.to}>
+                    <NavLink to={link.to} onClick={closeMenu}>
+                      {link.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          </ul>
+        </nav>
         <div className="nav-actions">
           <NavLink to="/wishlist" className="icon-btn" aria-label="Wishlist">
-            ♥{wish.length > 0 && <span className="cart-count">{wish.length}</span>}
+            ♥
+            {wish.length > 0 && (
+              <span className="cart-count" aria-hidden="true">
+                {wish.length}
+              </span>
+            )}
           </NavLink>
           <button className="icon-btn" aria-label="Search" onClick={() => setSearchOpen(true)}>
             <SearchIcon />
           </button>
           <button className="icon-btn" aria-label="Cart" onClick={() => setCartOpen(true)}>
             <BagIcon />
-            {count > 0 && <span className="cart-count">{count}</span>}
+            {count > 0 && (
+              <span className="cart-count" aria-hidden="true">
+                {count}
+              </span>
+            )}
           </button>
-          <button className="burger" aria-label="Menu" onClick={() => setMenuOpen(!menuOpen)}>
+          <button
+            ref={burgerRef}
+            className="burger"
+            aria-label={menuOpen ? "Close menu" : "Menu"}
+            aria-expanded={menuOpen}
+            aria-controls="primary-nav"
+            onClick={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
+          >
             <span />
             <span />
             <span />
           </button>
         </div>
         <motion.div className="scroll-progress" style={{ scaleX: progress }} />
-        {mega && (
-          <div className="mega">
-            {site.collectionLines.map((line) => (
-              <NavLink key={line.slug} to={`/collection/${line.slug}`} className="mega-card">
-                <img src={line.image} alt="" />
-                <div>
-                  <strong>{line.name}</strong>
-                  <span>{line.tagline}</span>
-                </div>
-              </NavLink>
-            ))}
-            <div className="mega-links">
-              <NavLink to="/collection">All watches</NavLink>
-              <NavLink to="/finder">Watch Finder</NavLink>
-              <NavLink to="/find">Find your watch</NavLink>
-              <NavLink to="/compare">Compare</NavLink>
-              <NavLink to="/journal">Journal</NavLink>
-              <NavLink to="/maison">The maison</NavLink>
-              <NavLink to="/heritage">Heritage</NavLink>
-              <NavLink to="/motion">Kinetic atelier</NavLink>
-            </div>
-          </div>
-        )}
-      </header>
-      {menuOpen && (
-        <nav className="mobile-menu">
-          <NavLink to="/" onClick={() => setMenuOpen(false)}>
-            Home
-          </NavLink>
-          {site.collectionLines.map((line) => (
-            <NavLink key={line.slug} to={`/collection/${line.slug}`} onClick={() => setMenuOpen(false)}>
-              {line.name}
-            </NavLink>
-          ))}
-          <NavLink to="/finder" onClick={() => setMenuOpen(false)}>
-            Watch Finder
-          </NavLink>
-          <NavLink to="/maison" onClick={() => setMenuOpen(false)}>
-            The maison
-          </NavLink>
-          <NavLink to="/heritage" onClick={() => setMenuOpen(false)}>
-            Heritage
-          </NavLink>
-          <NavLink to="/atelier" onClick={() => setMenuOpen(false)}>
-            Atelier
-          </NavLink>
-          <NavLink to="/motion" onClick={() => setMenuOpen(false)}>
-            Kinetic atelier
-          </NavLink>
-          <NavLink to="/journal" onClick={() => setMenuOpen(false)}>
-            Journal
-          </NavLink>
-          <NavLink to="/services" onClick={() => setMenuOpen(false)}>
-            Services
-          </NavLink>
-          <NavLink to="/boutique" onClick={() => setMenuOpen(false)}>
-            Boutiques
-          </NavLink>
-        </nav>
-      )}
-    </>
+      </div>
+    </header>
   );
 }
 
 function SearchIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
       <circle cx="11" cy="11" r="6.5" />
       <path d="M16 16l5 5" />
     </svg>
@@ -168,7 +243,7 @@ function SearchIcon() {
 
 function BagIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true" focusable="false">
       <path d="M6 8h12l-1 12H7L6 8z" />
       <path d="M9 8V7a3 3 0 0 1 6 0v1" />
     </svg>

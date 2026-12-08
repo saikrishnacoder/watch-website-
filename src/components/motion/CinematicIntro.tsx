@@ -1,8 +1,22 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { site } from "../../config/site";
+import { imageVariant } from "../../lib/images";
 import { track } from "../../lib/analytics";
 import { BrandMark } from "../brand/BrandMark";
+
+/**
+ * The opening still is a background image rather than an <img>: it is painted
+ * after the hero, and a CSS background is never an LCP candidate, so the
+ * cinematic frame cannot delay the largest-contentful paint.
+ */
+const stillBackground = {
+  backgroundImage: `image-set(url("${imageVariant(site.hero.image, 480, "avif")}") 1x, url("${imageVariant(
+    site.hero.image,
+    832,
+    "avif",
+  )}") 2x)`,
+} as React.CSSProperties;
 
 type CinematicIntroProps = {
   open: boolean;
@@ -19,14 +33,28 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const timer = window.setTimeout(() => onSkip("complete"), 6400);
+    const skip = () => onSkip("skip");
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onSkip("skip");
+      if (event.key === "Escape") {
+        onSkip("skip");
+        return;
+      }
+      if (event.key === "Tab") {
+        event.preventDefault();
+        skipRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
+    // Any deliberate gesture closes the curtain too: a 6.4 s hold must never
+    // keep a visitor from reaching the page.
+    window.addEventListener("wheel", skip, { passive: true });
+    window.addEventListener("touchmove", skip, { passive: true });
     return () => {
       document.body.style.overflow = previous;
       window.clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
+      window.removeEventListener("wheel", skip);
+      window.removeEventListener("touchmove", skip);
     };
   }, [open, onSkip]);
 
@@ -37,15 +65,15 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
           className="cinematic-intro"
           role="dialog"
           aria-modal="true"
-          aria-labelledby="intro-title"
+          aria-label={`${site.brand.wordmark} introduction`}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
         >
-          <motion.img
+          <motion.div
             className="intro-still"
-            src={site.hero.image}
-            alt=""
+            style={stillBackground}
+            aria-hidden
             initial={{ scale: 1.16 }}
             animate={{ scale: 1 }}
             transition={{ duration: 6.2, ease: [0.22, 1, 0.36, 1] }}
@@ -62,7 +90,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
             >
               {site.brand.seal}
             </motion.p>
-            <motion.h1
+            <motion.p
               id="intro-title"
               className="display"
               initial={{ opacity: 0, y: 24 }}
@@ -70,7 +98,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
               transition={{ delay: 1.1, duration: 0.9 }}
             >
               {site.brand.motto}
-            </motion.h1>
+            </motion.p>
             <motion.p
               className="lede"
               initial={{ opacity: 0 }}

@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Link } from "react-router-dom";
 import { site } from "../../config/site";
+import { Picture } from "../ui/Picture";
 import { useMotion } from "../../context/MotionContext";
 
 export function HeritageTimeline({ compact = false }: { compact?: boolean }) {
@@ -20,7 +21,7 @@ export function HeritageTimeline({ compact = false }: { compact?: boolean }) {
         <div className="section-head">
           <div>
             <div className="eyebrow">Heritage</div>
-            <h2 className="display">A century, composed.</h2>
+            <h2 className="display">Over a century, composed.</h2>
           </div>
           {!compact && (
             <Link className="section-link" to="/heritage">
@@ -89,7 +90,9 @@ function ChapterPanel({
 
   return (
     <motion.article className="heritage-panel" style={{ opacity }} aria-hidden={false}>
-      <motion.img src={chapter.image} alt="" style={{ scale }} />
+      <motion.div className="heritage-media" style={{ scale }} aria-hidden="true">
+        <Picture src={chapter.image} alt="" sizes="(min-width: 900px) 50vw, 100vw" />
+      </motion.div>
       <div className="heritage-copy">
         <div className="eyebrow">Heritage</div>
         <p className="heritage-year">{chapter.year}</p>

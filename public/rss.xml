@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>HORLOGE — Journal</title>
+    <link>https://horloge.watch/journal</link>
+    <description>Essays from the rue du Rhône: the kiln, the calibre bench and the wrist.</description>
+    <language>en</language>
+    <lastBuildDate>Sat, 04 Apr 2026 00:00:00 GMT</lastBuildDate>
+    <atom:link href="https://horloge.watch/rss.xml" rel="self" type="application/rss+xml" />
+    <item>
+      <title>Why every dial carries a gold line at 12</title>
+      <link>https://horloge.watch/journal/the-meridian</link>
+      <guid isPermaLink="true">https://horloge.watch/journal/the-meridian</guid>
+      <pubDate>Sat, 04 Apr 2026 00:00:00 GMT</pubDate>
+      <category>Identity</category>
+      <dc:creator>Camille Énaud</dc:creator>
+      <description>The meridian is not a logo applied to a watch. It is the watch’s thesis: a single, vertical agreement with Geneva.</description>
+    </item>
+    <item>
+      <title>Why we still insist on a column wheel</title>
+      <link>https://horloge.watch/journal/column-wheel</link>
+      <guid isPermaLink="true">https://horloge.watch/journal/column-wheel</guid>
+      <pubDate>Thu, 12 Mar 2026 00:00:00 GMT</pubDate>
+      <category>Calibres</category>
+      <dc:creator>Théo Vaucher</dc:creator>
+      <description>Cam-actuated chronographs are cheaper. They are also less pleasant to use. A note from the movement atelier.</description>
+    </item>
+    <item>
+      <title>Firing the Heritage dial</title>
+      <link>https://horloge.watch/journal/enamel-firing</link>
+      <guid isPermaLink="true">https://horloge.watch/journal/enamel-firing</guid>
+      <pubDate>Mon, 02 Feb 2026 00:00:00 GMT</pubDate>
+      <category>The Atelier</category>
+      <dc:creator>Inès Grandet</dc:creator>
+      <description>Grand feu enamel is unforgiving. About four in ten dials crack in the kiln. The rest become Heritage.</description>
+    </item>
+    <item>
+      <title>How to wear yellow gold in 2026</title>
+      <link>https://horloge.watch/journal/wearing-gold</link>
+      <guid isPermaLink="true">https://horloge.watch/journal/wearing-gold</guid>
+      <pubDate>Mon, 19 Jan 2026 00:00:00 GMT</pubDate>
+      <category>Style</category>
+      <dc:creator>Camille Énaud</dc:creator>
+      <description>Imperial Gold is not a tuxedo watch. It is a Tuesday watch, if the Tuesday is yours.</description>
+    </item>
+  </channel>
+</rss>

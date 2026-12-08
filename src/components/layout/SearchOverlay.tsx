@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { site } from "../../config/site";
@@ -7,14 +7,38 @@ import { useUI } from "../../context/UIContext";
 export function SearchOverlay() {
   const { searchOpen, setSearchOpen } = useUI();
   const [query, setQuery] = useState("");
+  const panelRef = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!searchOpen) return;
+    returnFocus.current = document.activeElement as HTMLElement | null;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSearchOpen(false);
+      if (event.key === "Escape") {
+        setSearchOpen(false);
+        return;
+      }
+      if (event.key !== "Tab" || !panelRef.current) return;
+      const focusables = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input'),
+      ).filter((el) => el.offsetParent !== null);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && active === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      returnFocus.current?.focus();
+    };
   }, [searchOpen, setSearchOpen]);
 
   const results = useMemo(() => {
@@ -40,6 +64,7 @@ export function SearchOverlay() {
             onClick={() => setSearchOpen(false)}
           />
           <motion.div
+            ref={panelRef}
             className="search-panel"
             role="dialog"
             aria-modal="true"
@@ -50,16 +75,28 @@ export function SearchOverlay() {
           >
             <header>
               <h2 id="search-title">Search the maison</h2>
-              <button className="icon-btn" onClick={() => setSearchOpen(false)} aria-label="Close search">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setSearchOpen(false)}
+                aria-label="Close search"
+              >
                 ×
               </button>
             </header>
+            <label className="visually-hidden" htmlFor="search-input">
+              Search timepieces by name, collection or reference
+            </label>
             <input
+              id="search-input"
               autoFocus
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Chronograph, gold, sport…"
             />
+            <p className="visually-hidden" role="status">
+              {results.length} {results.length === 1 ? "timepiece" : "timepieces"} found
+            </p>
             <div className="search-results">
               {results.map((product) => (
                 <Link

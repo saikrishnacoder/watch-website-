@@ -28,7 +28,7 @@ export function WatchStudio({ design, className = "" }: WatchStudioProps) {
       <Suspense fallback={<WatchFace {...design} brand={site.brand.name} size={420} />}>
         <WatchScene design={design} paused={reduceMotion} />
       </Suspense>
-      <p className="studio-note">Drag to turn. A WebGL reading of the case — not a photograph.</p>
+      <p className="studio-note">Drag to turn. The case in the round, lit the way the atelier lights it.</p>
     </div>
   );
 }

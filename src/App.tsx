@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { site } from "./config/site";
@@ -18,24 +18,32 @@ import { ConsentProvider } from "./context/ConsentContext";
 import { MotionProvider, useMotion } from "./context/MotionContext";
 import { UIProvider } from "./context/UIContext";
 import { track } from "./lib/analytics";
-import { Atelier } from "./pages/Atelier";
-import { Boutique } from "./pages/Boutique";
-import { Collection } from "./pages/Collection";
-import { CollectionFamily } from "./pages/CollectionFamily";
-import { Compare } from "./pages/Compare";
-import { FindWatch } from "./pages/FindWatch";
-import { Heritage } from "./pages/Heritage";
+import { useSeo } from "./lib/seo";
 import { Home } from "./pages/Home";
-import { Journal } from "./pages/Journal";
-import { JournalArticle } from "./pages/JournalArticle";
-import { Maison } from "./pages/Maison";
-import { MotionLab } from "./pages/MotionLab";
-import { NotFound } from "./pages/NotFound";
-import { Privacy } from "./pages/Privacy";
-import { Product } from "./pages/Product";
-import { Services } from "./pages/Services";
-import { WatchFinder } from "./pages/WatchFinder";
-import { Wishlist } from "./pages/Wishlist";
+
+/**
+ * Every non-home route is loaded on demand, so the landing page pays only for
+ * the code it renders. Home stays eager because it is the entry route.
+ */
+const Atelier = lazy(() => import("./pages/Atelier").then((m) => ({ default: m.Atelier })));
+const Boutique = lazy(() => import("./pages/Boutique").then((m) => ({ default: m.Boutique })));
+const Collection = lazy(() => import("./pages/Collection").then((m) => ({ default: m.Collection })));
+const CollectionFamily = lazy(() =>
+  import("./pages/CollectionFamily").then((m) => ({ default: m.CollectionFamily })),
+);
+const Compare = lazy(() => import("./pages/Compare").then((m) => ({ default: m.Compare })));
+const FindWatch = lazy(() => import("./pages/FindWatch").then((m) => ({ default: m.FindWatch })));
+const Heritage = lazy(() => import("./pages/Heritage").then((m) => ({ default: m.Heritage })));
+const Journal = lazy(() => import("./pages/Journal").then((m) => ({ default: m.Journal })));
+const JournalArticle = lazy(() => import("./pages/JournalArticle").then((m) => ({ default: m.JournalArticle })));
+const Maison = lazy(() => import("./pages/Maison").then((m) => ({ default: m.Maison })));
+const MotionLab = lazy(() => import("./pages/MotionLab").then((m) => ({ default: m.MotionLab })));
+const NotFound = lazy(() => import("./pages/NotFound").then((m) => ({ default: m.NotFound })));
+const Privacy = lazy(() => import("./pages/Privacy").then((m) => ({ default: m.Privacy })));
+const Product = lazy(() => import("./pages/Product").then((m) => ({ default: m.Product })));
+const Services = lazy(() => import("./pages/Services").then((m) => ({ default: m.Services })));
+const WatchFinder = lazy(() => import("./pages/WatchFinder").then((m) => ({ default: m.WatchFinder })));
+const Wishlist = lazy(() => import("./pages/Wishlist").then((m) => ({ default: m.Wishlist })));
 
 const INTRO_KEY = "horloge-intro";
 
@@ -74,10 +82,9 @@ function AppShell() {
     root.style.setProperty("--danger", theme.danger);
     root.style.setProperty("--font-display", theme.fontDisplay);
     root.style.setProperty("--font-body", theme.fontBody);
-    document.title = site.seo.title;
-    const meta = document.querySelector('meta[name="description"]');
-    if (meta) meta.setAttribute("content", site.seo.description);
   }, []);
+
+  useSeo(location.pathname);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: quiet ? "auto" : "smooth" });
@@ -96,37 +103,40 @@ function AppShell() {
             <CartDrawer />
             <CompareBar />
             <AnimatePresence mode="wait">
-              <motion.div
+              <motion.main
                 id="main"
+                tabIndex={-1}
                 key={location.pathname}
                 initial={quiet || firstPaint.current ? false : { opacity: 0, y: 16 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={quiet ? undefined : { opacity: 0, y: -12 }}
                 transition={quiet ? { duration: 0 } : { duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
               >
-                <Routes location={location}>
-                  <Route path="/" element={<Home />} />
-                  <Route path="/collection" element={<Collection />} />
-                  <Route path="/collection/:slug" element={<CollectionFamily />} />
-                  <Route path="/watch/:slug" element={<Product />} />
-                  <Route path="/finder" element={<WatchFinder />} />
-                  <Route path="/find" element={<FindWatch />} />
-                  <Route path="/compare" element={<Compare />} />
-                  <Route path="/wishlist" element={<Wishlist />} />
-                  <Route path="/journal" element={<Journal />} />
-                  <Route path="/journal/:slug" element={<JournalArticle />} />
-                  <Route path="/services" element={<Services />} />
-                  <Route path="/maison" element={<Maison />} />
-                  <Route path="/heritage" element={<Heritage />} />
-                  <Route path="/atelier" element={<Atelier />} />
-                  <Route path="/motion" element={<MotionLab />} />
-                  <Route path="/boutique" element={<Boutique />} />
-                  <Route path="/privacy" element={<Privacy />} />
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-                <Footer />
-              </motion.div>
+                <Suspense fallback={<div className="route-pending" aria-busy="true" />}>
+                  <Routes location={location}>
+                    <Route path="/" element={<Home />} />
+                    <Route path="/collection" element={<Collection />} />
+                    <Route path="/collection/:slug" element={<CollectionFamily />} />
+                    <Route path="/watch/:slug" element={<Product />} />
+                    <Route path="/finder" element={<WatchFinder />} />
+                    <Route path="/find" element={<FindWatch />} />
+                    <Route path="/compare" element={<Compare />} />
+                    <Route path="/wishlist" element={<Wishlist />} />
+                    <Route path="/journal" element={<Journal />} />
+                    <Route path="/journal/:slug" element={<JournalArticle />} />
+                    <Route path="/services" element={<Services />} />
+                    <Route path="/maison" element={<Maison />} />
+                    <Route path="/heritage" element={<Heritage />} />
+                    <Route path="/atelier" element={<Atelier />} />
+                    <Route path="/motion" element={<MotionLab />} />
+                    <Route path="/boutique" element={<Boutique />} />
+                    <Route path="/privacy" element={<Privacy />} />
+                    <Route path="*" element={<NotFound />} />
+                  </Routes>
+                </Suspense>
+              </motion.main>
             </AnimatePresence>
+            <Footer />
             <CookieBanner />
           </div>
         </UIProvider>
@@ -139,16 +149,33 @@ function BootSequence() {
   const location = useLocation();
   const { canParallax, saveData } = useMotion();
   const booted = useRef(false);
+  const [painted, setPainted] = useState(false);
   const [intro, setIntro] = useState(() => {
     if (typeof window === "undefined") return false;
     return window.location.pathname === "/" && sessionStorage.getItem(INTRO_KEY) !== "done";
   });
+
+  // The opening curtain is mounted only after the browser has painted the real
+  // page once, so the preloader and intro cannot delay first contentful paint.
+  useEffect(() => {
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setPainted(true));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, []);
 
   const dismiss = useCallback((reason: "skip" | "complete") => {
     sessionStorage.setItem(INTRO_KEY, "done");
     track(reason === "skip" ? "intro_skip" : "intro_complete");
     booted.current = true;
     setIntro(false);
+    requestAnimationFrame(() => {
+      document.getElementById("main")?.focus({ preventScroll: true });
+    });
   }, []);
 
   useEffect(() => {
@@ -162,10 +189,12 @@ function BootSequence() {
     }
   }, [intro, canParallax, saveData]);
 
-  if (intro && canParallax && !saveData && location.pathname === "/") {
+  if (intro && painted && canParallax && !saveData && location.pathname === "/") {
     return <CinematicIntro open onSkip={dismiss} />;
   }
 
-  if (booted.current) return null;
+  // The home page goes straight from first paint to the hero: no splash curtain
+  // in front of the largest-contentful element.
+  if (!painted || booted.current || location.pathname === "/") return null;
   return <Preloader />;
 }

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { site } from "../config/site";
 import { Monogram } from "../components/brand/Monogram";
 import { Identity } from "../components/sections/Identity";
+import { Picture } from "../components/ui/Picture";
 import { MagneticButton } from "../components/ui/MagneticButton";
 import { Reveal } from "../components/ui/Reveal";
 
@@ -23,7 +24,7 @@ export function Maison() {
           {site.collectionLines.map((line, index) => (
             <Reveal key={line.slug} delay={index * 0.06} className="family-card">
               <Link to={`/collection/${line.slug}`}>
-                <img src={line.image} alt={line.name} />
+              <Picture src={line.image} alt={line.name} sizes="(min-width: 900px) 33vw, 100vw" />
                 <div>
                   <strong>{line.name}</strong>
                   <span>{line.tagline}</span>

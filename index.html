@@ -3,18 +3,89 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#070605" />
-    <title>HORLOGE — Tempus compositum</title>
+    <title>HORLOGE — Tempus compositum · Geneva watchmaking since 1924</title>
     <meta
       name="description"
       content="Maison Horloge, Geneva 1924. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around a gold meridian at 12."
     />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="canonical" href="%SITE_URL%/" />
+    <link rel="alternate" type="application/rss+xml" title="HORLOGE — Journal" href="%SITE_URL%/rss.xml" />
+    <meta name="robots" content="index, follow" />
+    <meta property="og:site_name" content="HORLOGE" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="HORLOGE — Tempus compositum · Geneva watchmaking since 1924" />
+    <meta
+      property="og:description"
+      content="Maison Horloge, Geneva 1924. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around a gold meridian at 12."
+    />
+    <meta property="og:url" content="%SITE_URL%/" />
+    <meta property="og:image" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:secure_url" content="%SITE_URL%/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="HORLOGE — the Geneva maison since 1924, and its gold meridian at 12." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="HORLOGE — Tempus compositum · Geneva watchmaking since 1924" />
+    <meta
+      name="twitter:description"
+      content="Maison Horloge, Geneva 1924. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around a gold meridian at 12."
+    />
+    <meta name="twitter:image" content="%SITE_URL%/og-image.png" />
+    <meta name="twitter:image:alt" content="HORLOGE — the Geneva maison since 1924, and its gold meridian at 12." />
+    <script id="seo-jsonld" type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "%SITE_URL%/#organization",
+            "name": "HORLOGE",
+            "alternateName": "Maison Horloge",
+            "url": "%SITE_URL%/",
+            "logo": {
+              "@type": "ImageObject",
+              "@id": "%SITE_URL%/#logo",
+              "url": "%SITE_URL%/og-image.png",
+              "width": 1200,
+              "height": 630
+            },
+            "foundingDate": "1924",
+            "foundingLocation": { "@type": "Place", "name": "Geneva, Switzerland" },
+            "address": {
+              "@type": "PostalAddress",
+              "streetAddress": "12 Rue du Rhône",
+              "addressLocality": "Geneva",
+              "postalCode": "1204",
+              "addressCountry": "CH"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "%SITE_URL%/#website",
+            "url": "%SITE_URL%/",
+            "name": "HORLOGE",
+            "inLanguage": "en",
+            "publisher": { "@id": "%SITE_URL%/#organization" }
+          }
+        ]
+      }
+    </script>
+    <!-- Primary body face, self-hosted latin subset (32 kB): ready before first paint. -->
+    <link rel="preload" href="/fonts/outfit-var.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- Hero art: preloaded because it is the first viewport's LCP candidate. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500&family=Outfit:wght@300;400;500;600&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="image"
+      type="image/avif"
+      href="/generated/atelier-bench-832.avif"
+      imagesrcset="/generated/atelier-bench-320.avif 320w, /generated/atelier-bench-480.avif 480w, /generated/atelier-bench-640.avif 640w, /generated/atelier-bench-832.avif 832w"
+      imagesizes="100vw"
+      fetchpriority="high"
     />
   </head>
   <body>
@@ -32,25 +103,102 @@
       <input name="bot-field" />
     </form>
     <noscript>
-      <header>
-        <p>HORLOGE — Tempus compositum. Maison Horloge, Geneva 1924.</p>
-      </header>
-      <main>
-        <p>
-          Independent Geneva watchmaking. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around
-          a gold line at 12.
-        </p>
-        <nav>
-          <a href="/collection">All watches</a>
-          <a href="/collection/heritage">Heritage</a>
-          <a href="/collection/chronograph">Chronograph</a>
-          <a href="/collection/diver">Diver</a>
-          <a href="/collection/imperial">Imperial</a>
-          <a href="/collection/meridian">Meridian</a>
-          <a href="/maison">The maison</a>
-          <a href="/privacy">Privacy</a>
-        </nav>
-      </main>
+      <style>
+        .nojs {
+          --nojs-bg: #070605;
+          --nojs-ink: #f4efe6;
+          --nojs-muted: #9a9286;
+          --nojs-gold: #c9a86c;
+          background: var(--nojs-bg);
+          color: var(--nojs-ink);
+          font-family: "Outfit", system-ui, sans-serif;
+          line-height: 1.6;
+          margin: 0;
+        }
+        .nojs a { color: var(--nojs-gold); text-underline-offset: 3px; }
+        .nojs a:focus-visible { outline: 2px solid var(--nojs-gold); outline-offset: 3px; }
+        .nojs-wrap { max-width: 960px; margin: 0 auto; padding: 28px 22px 72px; }
+        .nojs-head { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; justify-content: space-between; border-bottom: 1px solid rgba(244, 239, 230, 0.15); padding-bottom: 14px; }
+        .nojs-head strong { font-family: "Cormorant Garamond", serif; font-size: 26px; letter-spacing: 0.18em; font-weight: 600; }
+        .nojs-head nav { display: flex; flex-wrap: wrap; gap: 16px; font-size: 14px; letter-spacing: 0.06em; }
+        .nojs-hero { position: relative; margin: 28px 0 40px; }
+        .nojs-hero img { display: block; width: 100%; height: auto; max-height: 60vh; object-fit: cover; }
+        .nojs-hero h1 { font-family: "Cormorant Garamond", serif; font-weight: 400; font-size: clamp(34px, 6vw, 60px); line-height: 1.05; margin: 18px 0 10px; }
+        .nojs-hero h1 em { color: var(--nojs-gold); }
+        .nojs-hero p { color: var(--nojs-muted); max-width: 60ch; margin: 0; }
+        .nojs h2 { font-family: "Cormorant Garamond", serif; font-weight: 500; font-size: 26px; letter-spacing: 0.06em; margin: 40px 0 12px; }
+        .nojs ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+        .nojs .cols { display: grid; gap: 8px 32px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+        .nojs small { color: var(--nojs-muted); }
+      </style>
+      <div class="nojs">
+        <div class="nojs-wrap">
+          <header class="nojs-head">
+            <strong>HORLOGE</strong>
+            <nav aria-label="Primary">
+              <a href="/collection">Watches</a>
+              <a href="/heritage">Heritage</a>
+              <a href="/atelier">Atelier</a>
+              <a href="/journal">Journal</a>
+              <a href="/boutique">Boutiques</a>
+            </nav>
+          </header>
+
+          <section class="nojs-hero">
+            <img
+              src="/generated/atelier-bench-832.avif"
+              srcset="/generated/atelier-bench-320.avif 320w, /generated/atelier-bench-480.avif 480w, /generated/atelier-bench-640.avif 640w, /generated/atelier-bench-832.avif 832w"
+              sizes="(min-width: 960px) 916px, 100vw"
+              width="832"
+              height="1110"
+              alt="A HORLOGE movement on the watchmaker's bench"
+            />
+            <h1>Time, <em>composed</em></h1>
+            <p>
+              Independent Geneva watchmaking since 1924. Five lines, one meridian: Heritage, Chronograph, Diver,
+              Imperial and Meridian, each composed around a gold line at 12.
+            </p>
+          </section>
+
+          <h2>Collections</h2>
+          <ul class="cols">
+            <li><a href="/collection/heritage">Heritage</a> <small>— quiet dress watches, hand-wound</small></li>
+            <li><a href="/collection/chronograph">Chronograph</a> <small>— column-wheel chronographs</small></li>
+            <li><a href="/collection/diver">Diver</a> <small>— 300 m, unidirectional bezel</small></li>
+            <li><a href="/collection/imperial">Imperial</a> <small>— moonphase and precious metal</small></li>
+            <li><a href="/collection/meridian">Meridian</a> <small>— GMT and travel watches</small></li>
+          </ul>
+
+          <h2>Watches</h2>
+          <ul class="cols">
+            <li><a href="/watch/heritage-date">Heritage Date</a></li>
+            <li><a href="/watch/horizon-34">Horizon 34</a></li>
+            <li><a href="/watch/imperial-gold">Imperial Gold</a></li>
+            <li><a href="/watch/imperial-moon">Imperial Moon</a></li>
+            <li><a href="/watch/noir">Noir</a></li>
+            <li><a href="/watch/apex-gmt">Apex GMT</a></li>
+          </ul>
+          <small>Every watch is offered on request; prices are quoted by the boutique.</small>
+
+          <h2>Boutiques</h2>
+          <ul class="cols">
+            <li>Geneva — 12 Rue du Rhône, 1204</li>
+            <li>Paris — 18 Place Vendôme, 75001</li>
+            <li>London — 14 Old Bond Street, W1S 4PP</li>
+            <li>New York — 727 Fifth Avenue, NY 10022</li>
+            <li>Tokyo — 6-8-3 Ginza, Chuo-ku</li>
+          </ul>
+
+          <h2>Visit</h2>
+          <p>
+            To arrange a viewing, call <a href="tel:+41225551924">+41 22 555 1924</a> or write to
+            <a href="mailto:appointments@horloge.watch">appointments@horloge.watch</a> with your boutique, the watch
+            you have in mind and the dates that suit you. The viewing form needs JavaScript; the address above reaches
+            the same team.
+          </p>
+          <p><a href="/privacy">Privacy</a></p>
+        </div>
+      </div>
     </noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>

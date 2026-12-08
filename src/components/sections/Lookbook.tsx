@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { site } from "../../config/site";
 import { Reveal } from "../ui/Reveal";
+import { Picture } from "../ui/Picture";
 import { Lightbox } from "../motion/Lightbox";
 
 export function Lookbook() {
@@ -20,7 +21,7 @@ export function Lookbook() {
           <Reveal key={shot.title} delay={index * 0.1} className="look-card" y={20}>
             <button type="button" className="look-open" onClick={() => setActive(shot)}>
               <figure className="look-card">
-                <img src={shot.src} alt={shot.title} width={1400} height={933} loading="lazy" decoding="async" />
+                <Picture src={shot.src} alt={shot.title} sizes="(min-width: 900px) 50vw, 100vw" />
                 <figcaption>
                   <h3>{shot.title}</h3>
                   <p>{shot.caption}</p>

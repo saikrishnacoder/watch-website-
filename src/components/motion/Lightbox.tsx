@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
+import { Picture } from "../ui/Picture";
 
 type LightboxProps = {
   open: boolean;
@@ -51,7 +52,7 @@ export function Lightbox({ open, src, title, caption, onClose }: LightboxProps) 
             Close
           </button>
           <figure onClick={(event) => event.stopPropagation()}>
-            <img src={src} alt={title} />
+            <Picture src={src} alt={title} sizes="(min-width: 900px) 70vw, 94vw" />
             <figcaption>
               <h2 id="lightbox-title">{title}</h2>
               {caption && <p>{caption}</p>}

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { formatPrice, site, type Product } from "../../config/site";
 import { useCabinet } from "../../context/CabinetContext";
+import { Picture } from "./Picture";
 import { useMotion } from "../../context/MotionContext";
 import { WatchFace } from "../watch/WatchFace";
 
@@ -44,15 +45,12 @@ export function ProductCard({ product, index = 0, priority = false }: ProductCar
           </button>
         </div>
         <Link to={`/watch/${product.slug}`} className="card-media">
-          <img
+          <Picture
             src={photo}
             alt={`${product.name}, ${product.diameter} mm ${product.material}`}
             className="card-photo"
-            width={1600}
-            height={1067}
-            loading={priority ? "eager" : "lazy"}
-            decoding="async"
-            fetchPriority={priority ? "high" : "low"}
+            sizes="(min-width: 1200px) 30vw, (min-width: 700px) 45vw, 92vw"
+            priority={priority}
           />
           <div className="card-watch">
             <WatchFace {...product.design} brand={site.brand.name} size={220} animate={!reduceMotion} />
@@ -63,9 +61,9 @@ export function ProductCard({ product, index = 0, priority = false }: ProductCar
         <div className="product-line">
           {product.collection} · {product.reference}
         </div>
-        <h3>
+        <h2 className="card-title">
           <Link to={`/watch/${product.slug}`}>{product.name}</Link>
-        </h3>
+        </h2>
         <p className="card-meta">
           {product.diameter} mm · {product.material}
         </p>

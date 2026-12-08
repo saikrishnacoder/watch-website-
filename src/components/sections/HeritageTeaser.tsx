@@ -8,7 +8,7 @@ export function HeritageTeaser() {
       <div className="section-head">
         <div>
           <div className="eyebrow">Heritage</div>
-          <h2 className="display">A century, in years.</h2>
+          <h2 className="display">Over a century, in years.</h2>
         </div>
         <Link className="section-link" to="/heritage">
           Scroll the timeline

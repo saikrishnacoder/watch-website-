@@ -53,7 +53,7 @@ export function Compare() {
                   {watches.map((product) => (
                   <div key={product.slug} className="compare-watch">
                     <WatchFace {...product.design} brand={site.brand.name} size={160} />
-                    <h3>{product.name}</h3>
+                    <h2 className="compare-name">{product.name}</h2>
                     <p>{formatPrice(product.price)}</p>
                     <MagneticButton to={`/watch/${product.slug}`}>Discover</MagneticButton>
                     <button className="text-link" onClick={() => toggleCompare(product.slug)}>

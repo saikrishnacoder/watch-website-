@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { Link } from "react-router-dom";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { site } from "../../config/site";
+import { Picture } from "../ui/Picture";
 import { useMotion } from "../../context/MotionContext";
 import { Reveal } from "../ui/Reveal";
 
@@ -31,7 +32,7 @@ export function HorizontalLines() {
           {site.collectionLines.map((line, index) => (
             <Reveal key={line.slug} delay={index * 0.08} className="family-card">
               <Link to={`/collection/${line.slug}`}>
-                <img src={line.image} alt={line.name} />
+              <Picture src={line.image} alt={line.name} sizes="(min-width: 900px) 33vw, 100vw" />
                 <div>
                   <strong>{line.name}</strong>
                   <span>{line.tagline}</span>
@@ -59,7 +60,7 @@ export function HorizontalLines() {
         <motion.div className="horizon-row" style={{ x }}>
           {site.collectionLines.map((line) => (
             <Link key={line.slug} to={`/collection/${line.slug}`} className="horizon-card">
-              <img src={line.image} alt="" />
+              <Picture src={line.image} alt="" sizes="(min-width: 900px) 30vw, 80vw" />
               <div>
                 <strong>{line.name}</strong>
                 <span>{line.tagline}</span>

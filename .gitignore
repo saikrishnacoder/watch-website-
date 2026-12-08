@@ -6,3 +6,8 @@ dist
 .env
 .env.*
 !.env.example
+
+# Generated at build time (scripts/generate-og.mjs, scripts/generate-sitemap.mjs)
+public/og-image.png
+public/sitemap.xml
+public/robots.txt

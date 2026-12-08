@@ -22,8 +22,8 @@ export function Privacy() {
         <h2>Analytics</h2>
         <p>
           Optional. If you allow analytics we record named events in this browser only (for example{" "}
-          <code>intro_skip</code>). We do not load Google Analytics, advertising pixels, or session replay unless you
-          later add them to the template — and those must wait for this consent.
+          <code>intro_skip</code>). We do not load Google Analytics, advertising pixels or session replay, and nothing
+          of the kind runs before you consent.
         </p>
         <h2>Media</h2>
         <p>

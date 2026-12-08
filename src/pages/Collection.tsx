@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { site } from "../config/site";
 import { ProductCard } from "../components/ui/ProductCard";
+import { Picture } from "../components/ui/Picture";
 
 export function Collection() {
   const [params] = useSearchParams();
@@ -36,7 +37,7 @@ export function Collection() {
         <div className="line-tiles">
           {site.collectionLines.map((family) => (
             <Link key={family.slug} to={`/collection/${family.slug}`} className="line-tile">
-              <img src={family.image} alt="" />
+              <Picture src={family.image} alt="" sizes="(min-width: 900px) 33vw, 100vw" />
               <div>
                 <strong>{family.name}</strong>
                 <span>{family.tagline}</span>

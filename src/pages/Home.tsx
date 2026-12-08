@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { site } from "../config/site";
 import { Customizer } from "../components/sections/Customizer";
 import { Hero } from "../components/sections/Hero";
+import { Picture } from "../components/ui/Picture";
 import { HeritageTeaser } from "../components/sections/HeritageTeaser";
 import { HorizontalLines } from "../components/sections/HorizontalLines";
 import { Identity } from "../components/sections/Identity";
@@ -50,15 +51,15 @@ export function Home() {
       <section className="section kinetic-home">
         <div className="section-head">
           <div>
-            <div className="eyebrow">Kinetic atelier</div>
-            <h2 className="display">Python, in motion</h2>
+            <div className="eyebrow">Motion studies</div>
+            <h2 className="display">The regulating organ, in motion</h2>
           </div>
           <Link className="section-link" to="/motion">
-            All machines
+            All studies
           </Link>
         </div>
         <p className="lede" style={{ maxWidth: 560, marginBottom: 36 }}>
-          Escapement, tourbillon and hairspring — drawn with trigonometry in Python, then animated as living SVG.
+          Escapement, tourbillon and hairspring — drawn as living line, then set moving, the way the bench sees them.
         </p>
         <KineticGallery featured={["escapement.svg", "tourbillon.svg", "hairspring.svg"]} />
       </section>
@@ -96,7 +97,7 @@ export function Home() {
         <div className="journal-grid">
           {site.journal.map((article) => (
             <Link key={article.slug} to={`/journal/${article.slug}`} className="journal-card">
-              <img src={article.image} alt="" />
+              <Picture src={article.image} alt={article.imageAlt} sizes="(min-width: 900px) 33vw, 100vw" />
               <div>
                 <div className="product-line">
                   {article.category} · {article.date}

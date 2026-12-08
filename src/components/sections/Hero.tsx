@@ -3,6 +3,7 @@ import { motion, useScroll, useTransform } from "framer-motion";
 import { getProduct, site } from "../../config/site";
 import { useMotion } from "../../context/MotionContext";
 import { MagneticButton } from "../ui/MagneticButton";
+import { Picture } from "../ui/Picture";
 import { WatchFace } from "../watch/WatchFace";
 import { ParticleField } from "../motion/ParticleField";
 
@@ -17,16 +18,15 @@ export function Hero() {
 
   return (
     <section className="cinema-hero" id="home">
-      <motion.img
-        className="cinema-bg"
-        src={site.hero.image}
-        alt={`${site.brand.name} ${featured.name} in the atelier`}
-        width={2000}
-        height={1333}
-        fetchPriority="high"
-        decoding="async"
-        style={quiet ? undefined : { y, scale }}
-      />
+      <motion.div className="cinema-media" style={quiet ? undefined : { y, scale }}>
+        <Picture
+          className="cinema-bg"
+          src={site.hero.image}
+          alt={`${site.brand.name} ${featured.name} in the atelier`}
+          sizes="100vw"
+          priority
+        />
+      </motion.div>
       <div className="cinema-veil" />
       {!quiet && <ParticleField />}
       {!quiet && (

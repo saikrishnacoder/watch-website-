@@ -22,7 +22,7 @@ export function BrandMark({ to = "/", stacked = false, size = 34 }: BrandMarkPro
   const className = `brand-mark ${stacked ? "is-stacked" : ""}`;
   if (!to) return <div className={className}>{inner}</div>;
   return (
-    <Link to={to} className={className} aria-label={site.brand.name}>
+    <Link to={to} className={className}>
       {inner}
     </Link>
   );

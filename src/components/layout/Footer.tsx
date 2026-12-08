@@ -12,7 +12,7 @@ export function Footer() {
         </div>
         {site.footer.columns.map((column) => (
           <div key={column.title}>
-            <h4>{column.title}</h4>
+            <h2>{column.title}</h2>
             <ul>
               {column.links.map((link) => (
                 <li key={link.label}>

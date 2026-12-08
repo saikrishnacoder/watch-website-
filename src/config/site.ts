@@ -17,12 +17,14 @@ export type {
   WatchDesign,
 } from "./types";
 
-import { extraProducts } from "./products-extra";
-import { collectionLines, journal, photos, products as coreProducts, quiz, services } from "./catalog";
+import { SITE_URL } from "./env";
+
+import { collectionLines, journal, photos, quiz, services, watches } from "../data";
+import { boutiques } from "../data/boutiques";
 import type { CaseMetal, MarkerStyle, Product, StrapStyle } from "./types";
 
 export { collectionLines, journal, photos, quiz, services };
-export const products = [...coreProducts, ...extraProducts];
+export const products = watches;
 
 export const site = {
   brand: {
@@ -40,7 +42,7 @@ export const site = {
       "A gold line at 12 on every dial — the maison’s mark, taken from the Geneva meridian and drawn thinner than a hair.",
     description:
       "Independent Geneva watchmaking. Five lines, one meridian. Watches composed for those who measure life in moments, not minutes.",
-    url: "https://horloge.example",
+    url: SITE_URL,
     pillars: [
       {
         title: "Silence",
@@ -66,7 +68,7 @@ export const site = {
   seo: {
     title: "HORLOGE — Tempus compositum",
     description:
-      "Maison Horloge, Geneva 1924. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around a gold line at 12.",
+      "Maison Horloge, Geneva 1924. Heritage, Chronograph, Diver, Imperial and Meridian — watches composed around a gold meridian at 12.",
   },
 
   locale: "en-US",
@@ -158,7 +160,7 @@ export const site = {
   },
 
   atelier: {
-    eyebrow: "The atelier",
+    eyebrow: "The Atelier",
     title: "Where hours become heirlooms.",
     intro:
       "Behind each HORLOGE signature is a quiet room, a loupe, and a pair of hands that refuse to rush. This is not a factory. It is a maison.",
@@ -237,7 +239,7 @@ export const site = {
     {
       year: "2024",
       title: "A century",
-      body: "One hundred years of composed time. Five lines share the seal. The meridian outlasts the first owner, as intended.",
+      body: "The maison turns one hundred. Five lines share the seal, and the meridian is already outlasting its first owners.",
       image: photos.classic,
     },
     {
@@ -331,38 +333,7 @@ export const site = {
   services,
   quiz,
 
-  boutiques: [
-    {
-      city: "Geneva",
-      address: "12 Rue du Rhône, 1204",
-      hours: "Tue–Sat, 10:00–18:30",
-      phone: "+41 22 555 1924",
-    },
-    {
-      city: "Paris",
-      address: "18 Place Vendôme, 75001",
-      hours: "Mon–Sat, 11:00–19:00",
-      phone: "+33 1 55 00 19 24",
-    },
-    {
-      city: "New York",
-      address: "727 Fifth Avenue, NY 10022",
-      hours: "Mon–Sat, 10:00–18:00",
-      phone: "+1 212 555 1924",
-    },
-    {
-      city: "London",
-      address: "14 Old Bond Street, W1S 4PP",
-      hours: "Mon–Sat, 10:00–18:00",
-      phone: "+44 20 7946 1924",
-    },
-    {
-      city: "Tokyo",
-      address: "6-8-3 Ginza, Chuo-ku",
-      hours: "Wed–Mon, 11:00–19:00",
-      phone: "+81 3 5551 1924",
-    },
-  ],
+  boutiques,
 
   newsletter: {
     eyebrow: "Join the maison",
@@ -401,8 +372,8 @@ export const site = {
         links: [
           { label: "The maison", href: "/maison" },
           { label: "Heritage", href: "/heritage" },
-          { label: "Kinetic atelier", href: "/motion" },
-          { label: "Atelier", href: "/atelier" },
+          { label: "Motion studies", href: "/motion" },
+          { label: "The Atelier", href: "/atelier" },
           { label: "Journal", href: "/journal" },
           { label: "Services", href: "/services" },
           { label: "Boutiques", href: "/boutique" },
