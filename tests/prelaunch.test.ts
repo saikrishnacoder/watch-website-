@@ -259,3 +259,53 @@ describe("pre-launch: the 3D stage survives a software rasteriser", () => {
     expect(isSoftwareRenderer(fake("Apple M3 Pro"))).toBe(false);
   });
 });
+describe("pre-launch: the Watches menu survives the hover-then-click gesture", () => {
+  it("keeps the panel open for the click that follows a hover-open", async () => {
+    const { nextMegaOpen } = await import("../src/lib/nav-menu");
+    // pointer entered first, so the menu is already open: the click must not shut it
+    expect(nextMegaOpen(true, true)).toBe(true);
+    // a click with no hover (keyboard, or a second deliberate click) toggles
+    expect(nextMegaOpen(false, false)).toBe(true);
+    expect(nextMegaOpen(true, false)).toBe(false);
+  });
+
+  it("routes every click on the Watches trigger through that decision", () => {
+    const navbar = readFileSync(path.join(ROOT, "src/components/layout/Navbar.tsx"), "utf8");
+    expect(navbar).toMatch(/const hoverOpened = megaHoverOpened\.current;/);
+    expect(navbar).toMatch(/nextMegaOpen\(open, hoverOpened\)/);
+    expect(navbar).toMatch(/megaHoverOpened\.current = true/);
+    expect(navbar).not.toMatch(/onClick=\{\(\) => setMega\(\(open\) => !open\)\}/);
+  });
+});
+describe("pre-launch: Home and End are jumps, not animations", () => {
+  it("maps the keys to an instant jump and leaves text fields alone", async () => {
+    const { keyJumpTarget } = await import("../src/lib/scroll-keys");
+    expect(keyJumpTarget("Home", false)).toBe(0);
+    expect(keyJumpTarget("End", false)).toBe("end");
+    expect(keyJumpTarget("Home", true)).toBeNull();
+    expect(keyJumpTarget("End", true)).toBeNull();
+    expect(keyJumpTarget("ArrowDown", false)).toBeNull();
+  });
+
+  it("drives the smooth-scroll loop straight to the target", () => {
+    const source = readFileSync(path.join(ROOT, "src/lib/scroll-story.ts"), "utf8");
+    expect(source).toMatch(/immediate: true/);
+    expect(source).toMatch(/addEventListener\("keydown", onKey\)/);
+    expect(source).toMatch(/removeEventListener\("keydown", onKey\)/);
+  });
+});
+describe("pre-launch: the bar never parks out of reach", () => {
+  it("tucks away only on the way down, past the hero, with the menu shut", async () => {
+    const { navHidesOnScroll } = await import("../src/lib/nav-menu");
+    expect(navHidesOnScroll(600, 500, false)).toBe(true);
+    expect(navHidesOnScroll(120, 60, false)).toBe(false);
+    expect(navHidesOnScroll(600, 700, false)).toBe(false);
+    expect(navHidesOnScroll(600, 500, true)).toBe(false);
+  });
+
+  it("brings the bar back when the page stops and when it takes focus", () => {
+    const navbar = readFileSync(path.join(ROOT, "src/components/layout/Navbar.tsx"), "utf8");
+    expect(navbar).toMatch(/idle = setTimeout\(\(\) => setHidden\(false\), 420\)/);
+    expect(navbar).toMatch(/onFocus=\{\(\) => setHidden\(false\)\}/);
+  });
+});

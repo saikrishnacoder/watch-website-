@@ -2,9 +2,10 @@ import { useEffect, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import type { WatchDesign } from "../../config/types";
 import { reportStage } from "../../lib/stage-load";
+import { createFrameGovernor, governedPixelRatio } from "../../lib/frame-governor";
+import { cappedPixelRatio } from "../../lib/watch-quality";
 import { buildWatchModel, watchClock, type WatchModel } from "../../lib/watch-model";
 import {
-  QUALITY,
   clamp01,
   createStudioCamera,
   createStudioRenderer,
@@ -191,6 +192,8 @@ export function WatchStage({
       progress.value = clamp01(-rect.top / range);
     };
 
+    const governor = createFrameGovernor();
+
     const resize = () => {
       const width = pin.clientWidth || 1;
       const height = pin.clientHeight || 1;
@@ -198,7 +201,10 @@ export function WatchStage({
       // costs more than a second and stalls input, so draw a quarter of the
       // pixels and let the browser scale it up.
       renderer.setPixelRatio(
-        software ? 0.5 : Math.min(window.devicePixelRatio || 1, QUALITY[tier].dpr),
+        governedPixelRatio(
+          software ? 0.5 : cappedPixelRatio(tier, window.devicePixelRatio),
+          governor.degraded,
+        ),
       );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
@@ -392,9 +398,11 @@ export function WatchStage({
         if (firstFrame) reportStage("frame");
         const started = performance.now();
         renderer.render(scene, camera);
-        renderCost = renderCost * 0.6 + (performance.now() - started) * 0.4;
+        const drawMs = performance.now() - started;
+        renderCost = renderCost * 0.6 + drawMs * 0.4;
         lastRender = performance.now();
         renderGap = renderCost > 20 ? Math.min(480, renderCost * 3) : 0;
+        if (governor.sample(now, drawMs)?.degrade) resize();
         if (firstFrame) {
           // The stage is only revealed once a real frame of the composed watch
           // exists — the loader covers the empty canvas until this line runs.

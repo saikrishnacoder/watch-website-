@@ -1,11 +1,18 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { WatchFace } from "../src/components/watch/WatchFace";
+
 import {
   ACTS,
   BALANCE_AMPLITUDE,
+  EXPLODED_PARTS,
+  leaderOpacityAt,
+  lightStateAt,
+  soundLevelAt,
   BALANCE_HZ,
   balanceAngle,
   DESKTOP_PATH,
@@ -229,5 +236,118 @@ describe("dial print", () => {
   it("keeps the printed brand at full product size", () => {
     const markup = renderToStaticMarkup(createElement(WatchFace, { ...design, size: 420 }));
     expect(markup).toContain("GENÈVE");
+  });
+});
+
+describe("one clock: camera, light, copy and sound on the same scrub", () => {
+  const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+  it("turns at least 30° through Act II on both the desktop and the phone path", () => {
+    const measure = ACTS[1];
+    for (const path of [DESKTOP_PATH, MOBILE_PATH]) {
+      const turn = sampleKeyframes(path, measure.end).spin - sampleKeyframes(path, measure.start).spin;
+      expect((turn * 180) / Math.PI).toBeGreaterThanOrEqual(30);
+    }
+  });
+
+  it("has the case fully open inside Act II on both paths", () => {
+    for (const path of [DESKTOP_PATH, MOBILE_PATH]) {
+      expect(sampleKeyframes(path, ACTS[1].start).explode).toBeLessThan(0.1);
+      expect(sampleKeyframes(path, 0.5).explode).toBeCloseTo(1, 5);
+      expect(sampleKeyframes(path, 0.6).explode).toBeCloseTo(1, 5);
+    }
+  });
+
+  it("samples the light between keys instead of switching it at an act edge", () => {
+    let previous = lightStateAt(0);
+    for (let step = 1; step <= 1000; step += 1) {
+      const next = lightStateAt(step / 1000);
+      // A switched rig would jump at 0.25 / 0.65 / 0.85; a scrubbed one cannot.
+      expect(Math.abs(next.key - previous.key)).toBeLessThan(0.01);
+      expect(Math.abs(next.fill - previous.fill)).toBeLessThan(0.01);
+      expect(Math.abs(next.rim - previous.rim)).toBeLessThan(0.01);
+      expect(next.key).toBeGreaterThan(0);
+      expect(next.fill).toBeGreaterThan(0);
+      expect(next.rim).toBeGreaterThan(0);
+      previous = next;
+    }
+  });
+
+  it("gives the same light for the same progress, in either direction", () => {
+    expect(lightStateAt(0.42)).toEqual(lightStateAt(0.42));
+    expect(lightStateAt(-2)).toEqual(lightStateAt(0));
+    expect(lightStateAt(4)).toEqual(lightStateAt(1));
+    // The escapement is the sculpted act: less fill than the measure before it.
+    expect(lightStateAt(0.7).fill).toBeLessThan(lightStateAt(0.5).fill);
+    // The closing sweep relights from a warmer, softer key.
+    expect(lightStateAt(1).key).toBeLessThan(lightStateAt(0.7).key);
+  });
+
+  it("draws the leaders only while the case is open", () => {
+    expect(leaderOpacityAt(0)).toBe(0);
+    expect(leaderOpacityAt(0.24)).toBe(0);
+    expect(leaderOpacityAt(0.34)).toBe(1);
+    expect(leaderOpacityAt(0.5)).toBe(1);
+    expect(leaderOpacityAt(0.66)).toBe(0);
+    expect(leaderOpacityAt(1)).toBe(0);
+  });
+
+  it("names each exploded part with a single line of spec", () => {
+    expect(EXPLODED_PARTS.map((part) => part.id)).toEqual([
+      "crystal",
+      "bezel",
+      "dial",
+      "hands",
+      "movement",
+    ]);
+    for (const part of EXPLODED_PARTS) {
+      expect(part.label.length).toBeGreaterThan(2);
+      expect(part.spec.length).toBeGreaterThan(12);
+    }
+  });
+
+  it("brings the escapement forward in its act and lets it recede after", () => {
+    const opening = soundLevelAt(0.15).tick;
+    const measure = soundLevelAt(0.5).tick;
+    const escapement = soundLevelAt(0.7).tick;
+    const inheritance = soundLevelAt(1).tick;
+    expect(measure).toBeGreaterThan(opening);
+    expect(escapement).toBeGreaterThan(measure);
+    expect(inheritance).toBeLessThan(escapement);
+    for (let step = 0; step <= 100; step += 1) {
+      const level = soundLevelAt(step / 100);
+      expect(level.tick).toBeGreaterThanOrEqual(0);
+      expect(level.tick).toBeLessThanOrEqual(1);
+      expect(level.room).toBeGreaterThan(0);
+      expect(level.room).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("keeps one scrub in the story module, and tweens copy and finale inside it", () => {
+    const story = source("../src/lib/scroll-story.ts");
+    // One, not two: a second scrub would put the copy on a different clock.
+    const code = story
+      .split("\n")
+      .filter((line) => !line.trim().startsWith("*") && !line.trim().startsWith("//"))
+      .join("\n");
+    expect(code.match(/scrub:/g)?.length).toBe(1);
+    expect(story.match(/scrollTrigger:\s*\{/g)?.length).toBe(1);
+    expect(story).not.toContain("createPanelTimeline");
+    const builder = story.slice(
+      story.indexOf("const build ="),
+      story.indexOf('mm.add("(prefers-reduced-motion: reduce)"'),
+    );
+    expect(builder).toContain("panels.forEach");
+    expect(builder).toContain("finale,");
+    expect(builder).toContain("story,");
+  });
+
+  it("reveals the closing call to action from the timeline, not from a CSS act state", () => {
+    const css = source("../src/index.css");
+    expect(css).not.toContain('.journey-pin[data-act="inheritance"] .journey-finale');
+    expect(css).toContain(".journey-finale.is-live");
+    const page = source("../src/components/sections/Journey.tsx");
+    expect(page).toContain("finale: finaleRef.current");
+    expect(page).toContain('className="journey-leaders"');
   });
 });

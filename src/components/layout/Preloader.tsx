@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BrandMark } from "../brand/BrandMark";
 import { useMotion } from "../../context/MotionContext";
+import { DURATION, EASE_SOFT_TUPLE, EASE_WIPE_TUPLE, SECONDS } from "../../lib/motion";
 
 export function Preloader() {
   const { reduceMotion, saveData } = useMotion();
@@ -21,7 +22,7 @@ export function Preloader() {
         <motion.div
           className="preloader"
           exit={{ y: "-100%", opacity: 0.6 }}
-          transition={{ duration: 0.5, ease: [0.76, 0, 0.24, 1] }}
+          transition={{ duration: SECONDS(DURATION.wipe), ease: EASE_WIPE_TUPLE }}
         >
           <div className="preloader-mark">
             <BrandMark to={false} stacked size={64} />
@@ -29,7 +30,7 @@ export function Preloader() {
               <motion.span
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: 1 }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: SECONDS(DURATION.reveal), ease: EASE_SOFT_TUPLE }}
               />
             </div>
             <button type="button" className="intro-skip" onClick={() => setShow(false)}>

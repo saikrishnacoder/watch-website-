@@ -4,6 +4,7 @@ import { formatPrice, site, type Product } from "../../config/site";
 import { useCabinet } from "../../context/CabinetContext";
 import { Picture } from "./Picture";
 import { useMotion } from "../../context/MotionContext";
+import { DURATION, EASE_SOFT_TUPLE, SECONDS } from "../../lib/motion";
 import { WatchFace } from "../watch/WatchFace";
 
 type ProductCardProps = {
@@ -23,7 +24,11 @@ export function ProductCard({ product, index = 0, priority = false }: ProductCar
       initial={reduceMotion || priority ? false : { opacity: 1, y: 24 }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-40px" }}
-      transition={{ duration: 0.7, delay: reduceMotion ? 0 : index * 0.06, ease: [0.22, 1, 0.36, 1] }}
+      transition={{
+        duration: SECONDS(DURATION.reveal),
+        delay: reduceMotion ? 0 : index * 0.06,
+        ease: EASE_SOFT_TUPLE,
+      }}
       layout={!reduceMotion}
     >
       <div className={`product-visual ${reduceMotion ? "" : "anim-shimmer"}`}>

@@ -77,8 +77,10 @@ function installGoldShimmer(material: THREE.MeshStandardMaterial, strength = 0.3
         ].join("\n"),
       )
       .replace(
-        "#include <dithering_fragment>",
+        "#include <tonemapping_fragment>",
         [
+          // Injected before ACES, in linear light, so the glint rolls off with
+          // the rest of the frame instead of clipping to a flat white bar.
           "vec3 shimmerView = normalize(cameraPosition - vShimmerWorld);",
           "vec3 shimmerNormal = normalize(vShimmerNormalW);",
           "vec3 shimmerTangent = normalize(vec3(0.0, 1.0, 0.0) - shimmerNormal * dot(shimmerNormal, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));",
@@ -89,11 +91,127 @@ function installGoldShimmer(material: THREE.MeshStandardMaterial, strength = 0.3
           "float shimmerTravel = 0.5 + 0.5 * sin(vShimmerLocal.y * 38.0 - uShimmer * 1.4);",
           "float shimmerGain = shimmerGlint * (0.35 + 0.65 * shimmerTravel) + shimmerGrazing * 0.12 * shimmerTravel;",
           "gl_FragColor.rgb += uGold * shimmerGain * uShimmerStrength;",
-          "#include <dithering_fragment>",
+          "#include <tonemapping_fragment>",
         ].join("\n"),
       );
   };
   material.needsUpdate = true;
+}
+
+/* ------------------------------------------------------- dial relief */
+
+/**
+ * Engine-turned relief, carried in the normal rather than the colour.
+ *
+ * Real guilloché is cut, not printed: concentric reeding with the rose-engine's
+ * slow eccentric wave through it, crossed by fine radial striae. Because it
+ * lives in the normal, the dial's highlight breaks and travels as the key light
+ * or the camera moves — which no painted texture can do.
+ */
+const REEDING = 34;
+const STRIAE = 120;
+const RELIEF_SLOPE = 0.0026;
+
+function reliefHeight(u: number, v: number) {
+  const r = Math.min(1, Math.hypot(u, v));
+  const theta = Math.atan2(v, u);
+  const reeding = Math.sin(r * REEDING * Math.PI * 2 + 0.3 * Math.sin(theta * 18));
+  const striae = Math.sin(theta * STRIAE + 6 * r) * (0.16 + 0.4 * r);
+  return reeding * 0.62 + striae * 0.3;
+}
+
+/** Height → unit tangent-space normal. `u`, `v` are dial coordinates in −1…1. */
+export function guillocheNormal(u: number, v: number): [number, number, number] {
+  const e = 1 / 512;
+  const dx = (reliefHeight(u + e, v) - reliefHeight(u - e, v)) / (2 * e) * RELIEF_SLOPE;
+  const dy = (reliefHeight(u, v + e) - reliefHeight(u, v - e)) / (2 * e) * RELIEF_SLOPE;
+  const length = Math.hypot(dx, dy, 1);
+  return [-dx / length, -dy / length, 1 / length];
+}
+
+let guillocheMap: { size: number; texture: THREE.CanvasTexture | null } | null = null;
+
+/**
+ * The cut baked once per page and shared by every dial colour. 512 is the floor:
+ * the reeding is roughly 3 pixels apart there, and the relief is a micro-surface
+ * whose job is to break the highlight, not to be read as a pattern.
+ */
+function guillocheNormalMap(requested: number) {
+  const size = Math.min(requested, 512);
+  if (guillocheMap?.size === size) return guillocheMap.texture;
+  guillocheMap?.texture?.dispose();
+  if (typeof document === "undefined") return null;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    guillocheMap = { size, texture: null };
+    return null;
+  }
+  const heights = new Float32Array(size * size);
+  for (let y = 0; y < size; y += 1) {
+    const v = 1 - (y / (size - 1)) * 2;
+    for (let x = 0; x < size; x += 1) {
+      heights[y * size + x] = reliefHeight((x / (size - 1)) * 2 - 1, v);
+    }
+  }
+  const step = 2 / (size - 1);
+  const image = typeof ctx.createImageData === "function" ? ctx.createImageData(size, size) : null;
+  if (!image?.data) {
+    // A stub or a canvas that cannot hand out pixels: the dial keeps its colour
+    // map and simply has no relief, which is what a non-rendering host gets.
+    guillocheMap = { size, texture: null };
+    return null;
+  }
+  const at = (x: number, y: number) =>
+    heights[Math.min(size - 1, Math.max(0, y)) * size + Math.min(size - 1, Math.max(0, x))];
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const dx = ((at(x + 1, y) - at(x - 1, y)) / (2 * step)) * RELIEF_SLOPE;
+      const dy = ((at(x, y + 1) - at(x, y - 1)) / (2 * step)) * RELIEF_SLOPE;
+      const length = Math.hypot(dx, dy, 1);
+      const i = (y * size + x) * 4;
+      image.data[i] = Math.round((-dx / length) * 127.5 + 127.5);
+      image.data[i + 1] = Math.round((-dy / length) * 127.5 + 127.5);
+      image.data[i + 2] = Math.round((1 / length) * 127.5 + 127.5);
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.NoColorSpace;
+  texture.wrapS = THREE.ClampToEdgeWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.anisotropy = 4;
+  guillocheMap = { size, texture };
+  return texture;
+}
+
+/**
+ * Grand feu enamel: pigment fired under a glaze.
+ *
+ * The colour layer is dielectric and slightly rough — powdered oxides are not a
+ * mirror — while the glaze is a clearcoat at almost no roughness. That second
+ * layer is what makes a fired dial read as depth you look into instead of a
+ * plastic disc with one smooth highlight.
+ */
+export function enamelMaterial(dialSize: number) {
+  const normalMap = guillocheNormalMap(dialSize);
+  return new THREE.MeshPhysicalMaterial({
+    color: 0xffffff,
+    metalness: 0,
+    roughness: 0.34,
+    ior: 1.52,
+    specularIntensity: 0.85,
+    clearcoat: 1,
+    clearcoatRoughness: 0.055,
+    clearcoatNormalMap: normalMap,
+    clearcoatNormalScale: new THREE.Vector2(0.22, 0.22),
+    normalMap,
+    normalScale: new THREE.Vector2(0.6, 0.6),
+    envMapIntensity: 0.8,
+  });
 }
 
 export type WatchModel = {
@@ -357,16 +475,9 @@ function buildDial(
   group.add(back);
 
   const texture = makeDialTexture(design, q.dial);
-  const face = new THREE.Mesh(
-    new THREE.CircleGeometry(0.884, q.segments),
-    new THREE.MeshStandardMaterial({
-      map: texture,
-      color: 0xffffff,
-      roughness: 0.58,
-      metalness: 0.12,
-      envMapIntensity: 0.55,
-    }),
-  );
+  const faceMaterial = enamelMaterial(q.dial);
+  faceMaterial.map = texture;
+  const face = new THREE.Mesh(new THREE.CircleGeometry(0.884, q.segments), faceMaterial);
   face.position.z = 0.001;
   group.add(face);
 
@@ -1301,13 +1412,8 @@ export function buildConfiguratorModel(quality: WatchQuality = "high"): Configur
       makeDialTexture(baseDialDesign({ dial: option.hex, dialText: option.text }), q.dial),
     );
   }
-  const faceMaterial = new THREE.MeshStandardMaterial({
-    map: dialMaps.get(dialOptions[0].id) ?? null,
-    color: 0xffffff,
-    roughness: 0.58,
-    metalness: 0.12,
-    envMapIntensity: 0.55,
-  });
+  const faceMaterial = enamelMaterial(q.dial);
+  faceMaterial.map = dialMaps.get(dialOptions[0].id) ?? null;
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.884, q.segments), faceMaterial);
   face.position.z = 0.001;
   dialGroup.add(face);

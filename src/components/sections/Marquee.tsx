@@ -1,32 +1,21 @@
-import { useState } from "react";
 import { site } from "../../config/site";
-import { useMotion } from "../../context/MotionContext";
 
+/**
+ * The house lines, set as a band.
+ *
+ * It used to run as a ticker. A ticker can only ever show part of the word at
+ * each edge, which reads as a sliced letter on a small screen — so the band now
+ * wraps and centres, and every word is whole at every width.
+ */
 export function Marquee() {
-  const { reduceMotion } = useMotion();
-  const [paused, setPaused] = useState(false);
-  const items = [...site.marquee, ...site.marquee];
-  const stop = reduceMotion || paused;
-
   return (
     <div className="marquee-wrap">
-      <div className={`marquee ${stop ? "is-paused" : ""}`}>
-        <div className="marquee-track" aria-hidden={stop}>
-          {items.map((item, index) => (
-            <span key={`${item}-${index}`}>{item}</span>
+      <div className="marquee">
+        <p className="marquee-track">
+          {site.marquee.map((item) => (
+            <span key={item}>{item}</span>
           ))}
-        </div>
-        <p className="visually-hidden">{site.marquee.join(" · ")}</p>
-      </div>
-      <div className="marquee-control">
-        <button
-          type="button"
-          className="marquee-pause"
-          onClick={() => setPaused((value) => !value)}
-          aria-pressed={stop}
-        >
-          {stop ? "Play ticker" : "Pause ticker"}
-        </button>
+        </p>
       </div>
     </div>
   );

@@ -94,6 +94,8 @@ export function Configurator() {
     typeof window === "undefined" ? DEFAULT_CONFIG : readConfig(window.location.search),
   );
   const [stepIndex, setStepIndex] = useState(0);
+  /** Steps the visitor has already answered; only the first answer advances. */
+  const answered = useRef(new Set<ConfiguratorStepId>());
   const [status, setStatus] = useState("");
   // A phone that cannot carry the bench gets a drawn dial, not a scene that
   // would crawl: the static fallback is the low-end default, not an error.
@@ -176,6 +178,14 @@ export function Configurator() {
         price: configPrice(state) - before + (option?.price ?? 0),
         delta: (option?.price ?? 0) - before,
       });
+      // Answering a step moves the conversation on, the way an associate would.
+      // Coming back to the step to compare finishes does not: once answered, the
+      // camera stays put and the visitor can toggle options under one light.
+      const index = STEPS.findIndex((row) => row.id === stepId);
+      if (index >= 0 && index < STEPS.length - 1 && !answered.current.has(stepId)) {
+        answered.current.add(stepId);
+        setStepIndex(index + 1);
+      }
     },
     [state],
   );
@@ -334,6 +344,7 @@ export function Configurator() {
               <span>
                 {step.index} / 05 · {step.label}
               </span>
+              <span className="cfg-metal-name">{caseOption(state.case).label}</span>
               <span className="cfg-shot" key={step.id}>
                 Camera · {step.shot}
               </span>
@@ -446,6 +457,7 @@ export function Configurator() {
                 type="button"
                 className="btn"
                 onClick={() => {
+                  answered.current.add(step.id);
                   if (stepIndex === STEPS.length - 1) {
                     quoteRef.current?.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
                     quoteRef.current?.focus({ preventScroll: true });
@@ -486,7 +498,7 @@ export function Configurator() {
               </button>
             </div>
             <p className="cfg-share-hint">
-              The link carries the five option codes, so a partner or a boutique opens exactly this watch at this price.
+              The link names every choice — case, dial, markers, strap, engraving — so a partner or a boutique opens exactly this watch at this price.
             </p>
             <p className="cfg-status" role="status">
               {status}

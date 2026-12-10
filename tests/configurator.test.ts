@@ -62,10 +62,19 @@ describe("configurator url code", () => {
     expect(decodeConfig("%%%")).toEqual(DEFAULT_CONFIG);
   });
 
-  it("builds an absolute share link on the compose route", () => {
+  it("builds a readable share link that restores the exact composition", () => {
     const url = shareUrl(configured, "https://horloge.watch/");
-    expect(url.startsWith("https://horloge.watch/compose?c=")).toBe(true);
-    expect(new URL(url).searchParams.get("c")).toBe(encodeConfig(configured));
+    expect(url.startsWith("https://horloge.watch/compose?case=rose&dial=burgundy")).toBe(true);
+    const params = new URL(url).searchParams;
+    expect(params.get("markers")).toBe("arabic");
+    expect(params.get("strap")).toBe("bracelet-steel");
+    expect(params.get("engraving")).toBe("A. Mercier 08.12.26");
+    // What one client pastes, the next browser opens as the same watch.
+    expect(readConfig(new URL(url).search)).toEqual(configured);
+  });
+
+  it("still opens a compact c= link sent before the readable form", () => {
+    expect(readConfig(`?c=${encodeConfig(configured)}`)).toEqual(configured);
   });
 });
 

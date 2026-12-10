@@ -11,7 +11,7 @@ import { Navbar } from "./components/layout/Navbar";
 import { Preloader } from "./components/layout/Preloader";
 import { SearchOverlay } from "./components/layout/SearchOverlay";
 import { RouteWipe } from "./components/motion/RouteWipe";
-import { WIPE_MS } from "./lib/motion";
+import { EASE_WIPE_TUPLE, WIPE_MS } from "./lib/motion";
 import { SkipLink } from "./components/layout/SkipLink";
 import { CabinetProvider } from "./context/CabinetContext";
 import { CartProvider } from "./context/CartContext";
@@ -114,7 +114,7 @@ function AppShell() {
                 transition={
                   quiet
                     ? { duration: 0 }
-                    : { duration: WIPE_MS / 1000, ease: "easeIn" }
+                    : { duration: WIPE_MS / 1000, ease: EASE_WIPE_TUPLE }
                 }
               >
                 <Suspense fallback={<div className="route-pending" aria-busy="true" />}>

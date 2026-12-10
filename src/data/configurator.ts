@@ -315,12 +315,29 @@ export function requestPath(state: ConfiguratorState, watchSlug: string) {
   return `/boutique?watch=${encodeURIComponent(watchSlug)}&message=${encodeURIComponent(requestNote(state))}`;
 }
 
+/**
+ * The share link spells the composition out — `?case=gold&dial=encre&strap=leather`
+ * — so the client who forwards it, and the boutique that opens it, can read and
+ * even edit it in the address bar. The compact `c=` code stays readable for
+ * links already sent.
+ */
+export function namedParams(state: ConfiguratorState) {
+  const params = new URLSearchParams();
+  params.set("case", state.case);
+  params.set("dial", state.dial);
+  params.set("markers", state.markers);
+  params.set("strap", state.strap);
+  const engraving = state.engraving.trim();
+  if (engraving) params.set("engraving", engraving);
+  return params.toString();
+}
+
 export function sharePath(state: ConfiguratorState) {
-  return `/compose?c=${encodeConfig(state)}`;
+  return `/compose?${namedParams(state)}`;
 }
 
 export function shareUrl(state: ConfiguratorState, origin: string) {
-  return `${origin.replace(/\/+$/, "")}/compose?c=${encodeConfig(state)}`;
+  return `${origin.replace(/\/+$/, "")}/compose?${namedParams(state)}`;
 }
 
 /** One line naming the composition, for the share image and the summary. */

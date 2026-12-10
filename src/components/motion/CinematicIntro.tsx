@@ -4,6 +4,13 @@ import { site } from "../../config/site";
 import { imageVariant } from "../../lib/images";
 import { track } from "../../lib/analytics";
 import { BrandMark } from "../brand/BrandMark";
+import {
+  DURATION,
+  EASE_EXPO_TUPLE,
+  EASE_SOFT_TUPLE,
+  EASE_WIPE_TUPLE,
+  SECONDS,
+} from "../../lib/motion";
 
 /**
  * The opening still is a background image rather than an <img>: it is painted
@@ -87,7 +94,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
           aria-label={`${site.brand.wordmark} introduction`}
           initial={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
+          transition={{ duration: SECONDS(DURATION.handoff), ease: EASE_WIPE_TUPLE }}
         >
           <motion.div
             className="intro-still"
@@ -95,7 +102,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
             aria-hidden
             initial={{ scale: 1.16 }}
             animate={{ scale: 1 }}
-            transition={{ duration: 6.2, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 6.2, ease: EASE_SOFT_TUPLE }}
           />
           <div className="intro-veil" />
           <div className="intro-grain" aria-hidden />
@@ -105,7 +112,11 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
               className="eyebrow"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5, duration: 0.7 }}
+              transition={{
+                delay: 0.5,
+                duration: SECONDS(DURATION.reveal),
+                ease: EASE_EXPO_TUPLE,
+              }}
             >
               {site.brand.seal}
             </motion.p>
@@ -114,7 +125,11 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
               className="display"
               initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 1.1, duration: 0.9 }}
+              transition={{
+                delay: 1.1,
+                duration: SECONDS(DURATION.reveal),
+                ease: EASE_EXPO_TUPLE,
+              }}
             >
               {site.brand.motto}
             </motion.p>
@@ -122,7 +137,11 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
               className="lede"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ delay: 1.8, duration: 0.8 }}
+              transition={{
+                delay: 1.8,
+                duration: SECONDS(DURATION.copy),
+                ease: EASE_EXPO_TUPLE,
+              }}
             >
               {site.brand.mottoEn}. A gold meridian at 12.
             </motion.p>
@@ -130,7 +149,7 @@ export function CinematicIntro({ open, onSkip }: CinematicIntroProps) {
               className="intro-meridian"
               initial={{ scaleY: 0 }}
               animate={{ scaleY: 1 }}
-              transition={{ delay: 0.3, duration: 1.4, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ delay: 0.3, duration: 1.4, ease: EASE_SOFT_TUPLE }}
             />
           </div>
           <button

@@ -7,7 +7,8 @@ import { WatchFace } from "../watch/WatchFace";
 import { MagneticButton } from "../ui/MagneticButton";
 import { deviceTier, tierQuality } from "../../lib/watch-quality";
 import { scheduleAfterPaint } from "../../lib/stage-load";
-import { ACTS } from "../../lib/journey";
+import { ACTS, EXPLODED_PARTS } from "../../lib/journey";
+import { startRoomTone, type RoomTone } from "../../lib/room-tone";
 
 
 /**
@@ -47,7 +48,12 @@ export function Journey() {
   const trackRef = useRef<HTMLElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const leadersRef = useRef<HTMLDivElement>(null);
+  const finaleRef = useRef<HTMLDivElement>(null);
   const panelRefs = useRef<(HTMLElement | null)[]>([]);
+  const toneRef = useRef<RoomTone | null>(null);
+  const progressRef = useRef(0);
+  const [soundOn, setSoundOn] = useState(false);
 
   // A software rasteriser is served the still, not a live loop: it can draw the
   // scene, but the draw lands as a multi-second main-thread block, and a story
@@ -98,18 +104,22 @@ export function Journey() {
     // story, after the hero's first paint, so they cost the LCP nothing.
     let cleanup: (() => void) | undefined;
     let cancelled = false;
-    void import("../../lib/scroll-story").then(({ createLenis, createPanelTimeline, createStoryTimeline }) => {
+    void import("../../lib/scroll-story").then(({ createLenis, createStoryTimeline }) => {
       if (cancelled) return;
       const lenis = createLenis();
       const timeline = createStoryTimeline(track, {
         onAct: setAct,
+        panels: panelRefs.current,
+        finale: finaleRef.current,
         onProgress: (value) => {
+          progressRef.current = value;
           railRef.current?.style.setProperty("--journey-progress", String(value * 100));
+          // The sound layer is on the same clock as the lens: the tick swells
+          // for the escapement and recedes after it.
+          toneRef.current?.setProgress(value);
         },
       });
-      const panels = createPanelTimeline(track, panelRefs.current, false);
       cleanup = () => {
-        panels.destroy();
         timeline.destroy();
         lenis?.destroy();
         railRef.current?.style.setProperty("--journey-progress", "0");
@@ -121,12 +131,36 @@ export function Journey() {
     };
   }, [animate]);
 
+  // Nothing plays on its own: the tone exists only after the visitor asks for it.
+  useEffect(
+    () => () => {
+      toneRef.current?.stop();
+      toneRef.current = null;
+    },
+    [],
+  );
+
+  const toggleSound = () => {
+    if (toneRef.current) {
+      toneRef.current.stop();
+      toneRef.current = null;
+      setSoundOn(false);
+      return;
+    }
+    const tone = startRoomTone();
+    if (!tone) return;
+    tone.setProgress(progressRef.current);
+    toneRef.current = tone;
+    setSoundOn(true);
+  };
+
   const stage = armed ? (
     <Suspense fallback={null}>
       <JourneyStage
         design={featured.design}
         quality={quality}
         pinRef={pinRef}
+        leadersRef={leadersRef}
         still={still}
         onReady={() => setReady(true)}
         onFail={() => setFailed(true)}
@@ -264,6 +298,21 @@ export function Journey() {
         <div className="journey-scrim" aria-hidden="true" />
         <div className="journey-glow" aria-hidden="true" />
 
+        {/* Act II's diagram: the stage projects each part into the frame and
+            these leaders follow it — a hairline and one line of spec, no chrome. */}
+        <div className="journey-leaders" ref={leadersRef} aria-hidden="true">
+          {EXPLODED_PARTS.map((part) => (
+            <span className="journey-leader" key={part.id} data-part={part.id}>
+              <i className="journey-leader-dot" />
+              <i className="journey-leader-rule" />
+              <span className="journey-leader-text">
+                <b>{part.label}</b>
+                <em>{part.spec}</em>
+              </span>
+            </span>
+          ))}
+        </div>
+
         <div className="journey-panels">
           {panels.map((panel, index) => (
             <div
@@ -278,8 +327,7 @@ export function Journey() {
           ))}
         </div>
 
-        <div className="journey-finale">
-          <p className="journey-finale-eyebrow">Act IV — The Inheritance</p>
+        <div className="journey-finale" ref={finaleRef}>
           {actions}
         </div>
 
@@ -305,6 +353,17 @@ export function Journey() {
             ))}
           </ol>
         </nav>
+
+        <button
+          type="button"
+          className="journey-sound"
+          onClick={toggleSound}
+          aria-pressed={soundOn}
+          aria-label={soundOn ? "Turn the room tone off" : "Turn the room tone on"}
+        >
+          <span className="journey-sound-wave" aria-hidden="true" />
+          <span>{soundOn ? "Sound on" : "Sound off"}</span>
+        </button>
 
         <p className="journey-hint" aria-hidden="true">
           Scroll to open it · drag or arrow keys to turn

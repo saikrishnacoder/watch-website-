@@ -5,6 +5,7 @@ import { formatPrice, site } from "../../config/site";
 import { useCart } from "../../context/CartContext";
 import { useUI } from "../../context/UIContext";
 import { MagneticButton } from "../ui/MagneticButton";
+import { DURATION, EASE_WIPE_TUPLE, SECONDS } from "../../lib/motion";
 import { WatchFace } from "../watch/WatchFace";
 
 export function CartDrawer() {
@@ -67,7 +68,7 @@ export function CartDrawer() {
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
             exit={{ x: "100%" }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: SECONDS(DURATION.wipe), ease: EASE_WIPE_TUPLE }}
           >
             <header>
               <h2 id="cart-title">Your selection</h2>

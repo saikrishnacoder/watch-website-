@@ -24,6 +24,26 @@ export const REVEAL_BLUR = 4;
  */
 export const WIPE_MS = 340;
 
+/** The named durations, in ms. The CSS mirrors these as `--dur-*`. */
+export const DURATION = {
+  quick: 160,
+  press: 220,
+  cursor: 250,
+  hover: 320,
+  wipe: 340,
+  copy: 460,
+  reveal: 620,
+  handoff: 640,
+} as const;
+
+/** The same durations in seconds, for framer-motion's `transition.duration`. */
+export const SECONDS = (ms: number) => ms / 1000;
+
+/** The curves as framer-motion's cubic-bezier tuple. */
+export const EASE_EXPO_TUPLE: [number, number, number, number] = [0.16, 1, 0.3, 1];
+export const EASE_SOFT_TUPLE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+export const EASE_WIPE_TUPLE: [number, number, number, number] = [0.65, 0, 0.35, 1];
+
 /** The furthest a primary CTA may travel toward the pointer, in px. */
 export const MAGNET_MAX = 6;
 

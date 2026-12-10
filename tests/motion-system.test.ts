@@ -96,3 +96,62 @@ describe("page transition", () => {
     expect(css.slice(start, css.indexOf(".app-shell", start))).toContain(".btn:active");
   });
 });
+
+describe("one clock, in the components too", () => {
+  const source = (...parts: string[]) =>
+    readFileSync(resolve(process.cwd(), ...parts), "utf8");
+  const motionComponents = [
+    ["src/components/ui/Reveal.tsx"],
+    ["src/components/ui/ProductCard.tsx"],
+    ["src/components/layout/Preloader.tsx"],
+    ["src/components/layout/CartDrawer.tsx"],
+    ["src/components/motion/CinematicIntro.tsx"],
+    ["src/App.tsx"],
+  ];
+
+  it("imports its curve and duration from lib/motion instead of typing them", () => {
+    for (const parts of motionComponents) {
+      const file = source(...parts);
+      expect(file, `${parts.join("/")} types its own bezier`).not.toMatch(/ease: \[\s*0?\.\d/);
+      expect(file, `${parts.join("/")} keeps its own duration`).not.toMatch(
+        /duration: (0?\.\d+|\d)\s*[,}]\s*\n?\s*(?=\})/,
+      );
+    }
+  });
+
+  it("publishes the shared durations as both CSS tokens and seconds", () => {
+    const tokens = readFileSync(resolve(process.cwd(), "src/lib/motion.ts"), "utf8");
+    for (const [name, ms] of [
+      ["quick", 160],
+      ["press", 220],
+      ["cursor", 250],
+      ["hover", 320],
+      ["wipe", 340],
+      ["copy", 460],
+      ["reveal", 620],
+      ["handoff", 640],
+    ] as const) {
+      expect(tokens).toContain(`${name}: ${ms},`);
+      expect(css).toContain(`--dur-${name}: ${ms}ms;`);
+    }
+    expect(WIPE_MS).toBe(340);
+  });
+
+  it("lifts the section Reveal onto the same blur-to-sharp curve as the headings", () => {
+    const reveal = source("src/components/ui/Reveal.tsx");
+    expect(reveal).toContain("EASE_EXPO_TUPLE");
+    expect(reveal).toContain("DURATION.reveal");
+    expect(reveal).toContain("blur(");
+  });
+
+  it("shows the cursor's 3D hint as a press highlight on touch", () => {
+    expect(css).toContain('@media (pointer: coarse) {\n  [data-cursor="orbit"]');
+    expect(rule('[data-cursor="plus"] :is(canvas, img):active')).toContain("var(--gold)");
+  });
+
+  it("keeps the word mask and body copy on their duration tokens", () => {
+    expect(rule(".reveal-mask .reveal-inner")).toContain("var(--dur-reveal)");
+    expect(css).toContain("var(--dur-copy) var(--ease-expo)");
+    expect(rule(".cursor-ring")).toContain("var(--dur-cursor)");
+  });
+});

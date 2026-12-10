@@ -18,11 +18,14 @@
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* GSAP expo.out */
   --ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* hairlines, hover states */
   --ease-wipe: cubic-bezier(0.65, 0, 0.35, 1); /* symmetric: curtains */
+  --dur-quick: 160ms;
   --dur-press: 220ms;
+  --dur-cursor: 250ms;
   --dur-hover: 320ms;
+  --dur-wipe: 340ms;
+  --dur-copy: 460ms;
   --dur-reveal: 620ms;
   --dur-handoff: 640ms;
-  --dur-wipe: 340ms;
 }
 
 * {
@@ -116,7 +119,9 @@ picture {
   pointer-events: none;
   z-index: 90;
   mix-blend-mode: difference;
-  transition: width 0.25s, height 0.25s, background 0.25s, opacity 0.2s;
+  transition:
+    width var(--dur-cursor) var(--ease-soft), height var(--dur-cursor) var(--ease-soft),
+    background var(--dur-cursor) var(--ease-soft), opacity var(--dur-quick) var(--ease-soft);
   opacity: 0;
 }
 
@@ -707,36 +712,31 @@ picture {
   }
 }
 
-/* Marquee */
+/* The house lines, as a band. It used to run as a ticker; a moving band always
+   slices the word at each edge, so it now wraps and centres instead, and every
+   word is whole at every width. */
 .marquee {
   position: relative;
   border-block: 1px solid var(--line);
-  overflow: hidden;
-  padding: 18px 0 22px;
+  padding: 18px 6% 20px;
   background: var(--bg-elevated);
-  /* The ticker runs off both edges; fade the ends so a word is never sliced
-     mid-letter at the band edge, and leave the descenders room to breathe. */
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
-  mask-image: linear-gradient(to right, transparent, #000 7%, #000 93%, transparent);
 }
 
 .marquee-track {
   display: flex;
-  width: max-content;
-  animation: marquee 32s linear infinite;
-}
-
-.marquee.is-paused .marquee-track,
-.marquee:hover .marquee-track,
-.marquee:focus-within .marquee-track {
-  animation-play-state: paused;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 32px;
+  margin: 0;
 }
 
 .marquee-track span {
-  padding: 0 36px;
-  letter-spacing: 0.28em;
+  display: inline-flex;
+  align-items: baseline;
+  letter-spacing: 0.24em;
   text-transform: uppercase;
-  font-size: 12px;
+  font-size: 11px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -744,13 +744,7 @@ picture {
 .marquee-track span::before {
   content: "✦";
   color: var(--gold);
-  margin-right: 36px;
-}
-
-@keyframes marquee {
-  to {
-    transform: translateX(-50%);
-  }
+  margin-right: 32px;
 }
 
 /* Layout helpers */
@@ -816,7 +810,9 @@ picture {
 
 .product-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  /* minmax(0, …) so a long reference line can never widen a track past the
+     column it sits in and clip the card. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 22px;
 }
 
@@ -1276,6 +1272,14 @@ picture {
   letter-spacing: 0.28em;
   color: var(--gold);
   margin-bottom: 14px;
+}
+
+@media (max-width: 560px) {
+  /* The wordmark is letter-spaced; at phone width it ran into the next column. */
+  .footer-logo {
+    font-size: 22px;
+    letter-spacing: 0.18em;
+  }
 }
 
 .footer p,
@@ -2453,7 +2457,10 @@ picture {
 }
 
 @media (max-width: 680px) {
-  .product-grid,
+  .product-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .feature-grid,
   .stats,
   .footer-grid,
@@ -2920,6 +2927,16 @@ a.icon-btn {
   grid-template-columns: 280px 1fr;
   gap: 40px;
   align-items: start;
+}
+
+/* Set after the base rule on purpose: a media query adds no specificity, so an
+   override earlier in the file loses to this one and the 280px filter column
+   would survive onto a phone, squeezing the results into a sliver. */
+@media (max-width: 900px) {
+  .finder {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
 }
 
 .finder-label {
@@ -3828,32 +3845,6 @@ a.icon-btn {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
-}
-
-.marquee-pause {
-  position: static;
-  min-height: 32px;
-  background: transparent;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  font-size: 10px;
-  padding: 8px 14px;
-  cursor: pointer;
-  transition: color 160ms ease, border-color 160ms ease;
-}
-
-.marquee-pause:hover,
-.marquee-pause:focus-visible {
-  color: var(--fg);
-  border-color: var(--gold);
-}
-
-.marquee-control {
-  display: flex;
-  justify-content: flex-end;
-  padding: 8px 6% 0;
 }
 
 .cookie-banner {
@@ -5493,6 +5484,15 @@ a.icon-btn {
   animation: cfg-shot-in 320ms var(--ease-soft) both;
 }
 
+/* The metal under the light, for the narrow case where the rail hides its values. */
+.cfg-metal-name {
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
 @keyframes cfg-shot-in {
   from {
     opacity: 0;
@@ -6251,9 +6251,9 @@ a.icon-btn {
   opacity: 0;
   filter: blur(4px);
   transition:
-    transform 0.62s var(--ease-expo),
-    opacity 0.52s var(--ease-expo),
-    filter 0.62s var(--ease-expo);
+    transform var(--dur-reveal) var(--ease-expo),
+    opacity calc(var(--dur-reveal) - 100ms) var(--ease-expo),
+    filter var(--dur-reveal) var(--ease-expo);
 }
 
 .reveal-mask.is-in .reveal-inner {
@@ -6268,9 +6268,9 @@ a.icon-btn {
   filter: blur(4px);
   transform: translateY(6px);
   transition:
-    opacity 0.46s var(--ease-expo),
-    filter 0.46s var(--ease-expo),
-    transform 0.46s var(--ease-expo);
+    opacity var(--dur-copy) var(--ease-expo),
+    filter var(--dur-copy) var(--ease-expo),
+    transform var(--dur-copy) var(--ease-expo);
 }
 
 .reveal-fade.is-in .reveal-inner {
@@ -6348,7 +6348,7 @@ a.icon-btn {
   color: var(--gold);
   white-space: nowrap;
   opacity: 0;
-  transition: opacity 0.15s ease-out;
+  transition: opacity var(--dur-quick) var(--ease-soft);
 }
 
 .cursor-ring.is-orbit,
@@ -6437,7 +6437,7 @@ body[data-cursor-active] [role="button"] {
   opacity: 1;
   transition:
     transform var(--dur-wipe) var(--ease-wipe),
-    opacity 0.2s var(--ease-soft);
+    opacity var(--dur-quick) var(--ease-soft);
 }
 
 .route-wipe.is-out .route-wipe-panel {
@@ -6452,7 +6452,15 @@ body[data-cursor-active] [role="button"] {
   opacity: 0;
   transition:
     transform var(--dur-wipe) var(--ease-wipe),
-    opacity 0.18s var(--ease-soft);
+    opacity var(--dur-quick) var(--ease-soft);
+}
+
+/* Touch: the cursor's 3D hints degrade to a hairline highlight on press */
+@media (pointer: coarse) {
+  [data-cursor="orbit"] :is(canvas, img):active,
+  [data-cursor="plus"] :is(canvas, img):active {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6601,6 +6609,104 @@ html.lenis body {
   height: 100%;
 }
 
+/* Act II's leaders sit over the stage, under the copy. The stage projects each
+   part into the frame and writes its position on these elements every frame, so
+   the hairline is drawn from the object, not laid out around a picture of it. */
+.journey-leaders {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.journey-leaders.is-live {
+  will-change: opacity;
+}
+
+.journey-leader {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  visibility: hidden;
+  transform: translate3d(-200vw, -200vh, 0);
+  white-space: nowrap;
+}
+
+.journey-leader-dot {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  margin-left: -2px;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  background: rgba(7, 6, 5, 0.55);
+}
+
+.journey-leader-rule {
+  flex: none;
+  width: clamp(26px, 3.6vw, 52px);
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold), rgba(201, 162, 39, 0.18));
+}
+
+.journey-leader-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 10px;
+  transform: translateY(-1px);
+}
+
+.journey-leader-text b {
+  font-family: var(--font-body);
+  font-size: 0.5625rem;
+  font-weight: 400;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.journey-leader-text em {
+  font-family: var(--font-body);
+  font-style: normal;
+  font-size: 0.625rem;
+  letter-spacing: 0.02em;
+  color: rgba(242, 236, 227, 0.76);
+}
+
+.journey-leader.is-flipped {
+  flex-direction: row-reverse;
+}
+
+.journey-leader.is-flipped .journey-leader-dot {
+  margin-left: 0;
+  margin-right: -2px;
+}
+
+.journey-leader.is-flipped .journey-leader-rule {
+  background: linear-gradient(270deg, var(--gold), rgba(201, 162, 39, 0.18));
+}
+
+.journey-leader.is-flipped .journey-leader-text {
+  padding-left: 0;
+  padding-right: 10px;
+  align-items: flex-end;
+  text-align: right;
+}
+
+@media (max-width: 1023px) {
+  /* Below the desktop frame the act copy is wide enough to run under any label
+     projected onto a part, and the spec table beneath it already gives every one
+     of these facts a line. There is no band left that a leader could take
+     without landing on type, so the overlay stays off until 1024px. */
+  .journey-leaders {
+    display: none;
+  }
+}
+
 .journey-panel-wrap {
   grid-area: 1 / 1;
   display: flex;
@@ -6616,6 +6722,13 @@ html.lenis body {
 .journey-panel {
   width: min(34rem, 100%);
   pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  /* The act rail runs down the right edge; the copy keeps clear of it. */
+  .journey-panel {
+    padding-right: 26px;
+  }
 }
 
 .journey-panel a,
@@ -7031,37 +7144,107 @@ html.lenis body {
 }
 
 /* The finale sits in its own layer of the pin: the call to action must not ride
-   on a transformed panel, or a click lands somewhere else entirely. */
+   on a transformed panel, or a click lands somewhere else entirely. Its reveal
+   is a tween of the story's timeline, not a class the act sets on the pin, so it
+   resolves in the same frames as the pull-back and the final light sweep. */
 .journey-finale {
   position: absolute;
-  z-index: 3;
+  z-index: 4;
   left: var(--journey-gutter);
   bottom: clamp(56px, 11vh, 108px);
   max-width: min(34rem, calc(100% - var(--journey-gutter) * 2));
   opacity: 0;
   visibility: hidden;
-  transform: translateY(16px);
-  transition: opacity 0.45s var(--ease-soft), transform 0.45s var(--ease-soft);
   pointer-events: none;
 }
 
-.journey-pin[data-act="inheritance"] .journey-finale {
-  opacity: 1;
+.journey-finale.is-live {
   visibility: visible;
-  transform: none;
   pointer-events: auto;
 }
 
-.journey-finale-eyebrow {
-  font-size: 0.625rem;
-  letter-spacing: 0.34em;
-  text-transform: uppercase;
-  color: var(--gold);
-  margin-bottom: 12px;
+/* The closing act is the one act whose copy and call to action share the frame:
+   the copy holds the upper left, the CTA resolves low left, and the two never
+   occupy the same band at any viewport height. */
+.journey-panel-inheritance {
+  margin-bottom: auto;
+  padding-bottom: 0;
+  padding-top: clamp(8px, 4vh, 40px);
 }
 
-.journey-panel-inheritance {
-  padding-bottom: clamp(150px, 26vh, 230px);
+/* Room tone: a quiet control under the rail, on the story's own side of the
+   frame. Nothing starts until it is pressed. */
+.journey-sound {
+  position: absolute;
+  z-index: 4;
+  right: clamp(18px, 3vw, 40px);
+  top: calc(50% + clamp(104px, 15vh, 148px));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 2px;
+  margin: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font-family: var(--font-body);
+  font-size: 0.5625rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.25s ease;
+}
+
+.journey-sound-wave {
+  width: 14px;
+  height: 1px;
+  background: currentColor;
+  position: relative;
+}
+
+.journey-sound-wave::before,
+.journey-sound-wave::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.journey-sound-wave::before {
+  top: -3px;
+  height: 7px;
+}
+
+.journey-sound-wave::after {
+  top: -1px;
+  height: 3px;
+  opacity: 0;
+}
+
+.journey-sound[aria-pressed="true"] {
+  color: var(--gold-soft);
+}
+
+.journey-sound[aria-pressed="true"] .journey-sound-wave::after {
+  opacity: 1;
+}
+
+.journey-sound:hover {
+  color: var(--ink);
+}
+
+.journey-sound[aria-pressed="true"]:hover {
+  color: var(--gold);
+}
+
+.journey-sound:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 3px;
+  border-radius: 2px;
 }
 
 @media (max-width: 900px) {
@@ -7070,13 +7253,16 @@ html.lenis body {
   }
 
   .journey-panel-inheritance {
-    padding-bottom: clamp(180px, 32vh, 260px);
+    padding-bottom: 0;
+    padding-top: 0;
   }
-}
 
-@media (prefers-reduced-motion: reduce) {
-  .journey-finale {
-    transition: none;
+  .journey-sound {
+    right: 14px;
+    top: auto;
+    bottom: clamp(52px, 9vh, 76px);
+    font-size: 0.5rem;
+    letter-spacing: 0.16em;
   }
 }
 

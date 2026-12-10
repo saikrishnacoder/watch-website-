@@ -386,6 +386,117 @@ export const explodeAt = (progress: number, path: CameraPath = DESKTOP_PATH) =>
   sampleKeyframes(path, progress).explode;
 
 /**
+ * The light rig, as scroll: a key, a fill and a rim, keyed on the same progress
+ * the camera reads. Lighting is not a state the stage switches into when an act
+ * begins — it is sampled between keys, so dragging the scrollbar backwards
+ * relights the frame backwards too.
+ */
+export type LightKey = {
+  at: number;
+  key: number;
+  fill: number;
+  rim: number;
+};
+
+export type LightState = { key: number; fill: number; rim: number };
+
+export const LIGHT_KEYS: readonly LightKey[] = [
+  // Act I — the macro: one tight key on the meridian, almost no fill.
+  { at: 0, key: 1.7, fill: 0.45, rim: 1.0 },
+  { at: 0.25, key: 1.9, fill: 0.5, rim: 1.2 },
+  // Act II — the measure: broad and flat, so every plate reads at once.
+  { at: 0.36, key: 2.15, fill: 0.62, rim: 1.85 },
+  { at: 0.65, key: 2.35, fill: 0.55, rim: 1.7 },
+  // Act III — the escapement: the fill drops out and the rim does the shaping.
+  { at: 0.7, key: 2.55, fill: 0.3, rim: 1.4 },
+  { at: 0.85, key: 2.4, fill: 0.4, rim: 1.5 },
+  // Act IV — the inheritance: warm again, for the sweep to cross.
+  { at: 1, key: 2.2, fill: 0.6, rim: 1.95 },
+];
+
+export function lightStateAt(progress: number): LightState {
+  const value = Math.min(1, Math.max(0, progress || 0));
+  if (value <= LIGHT_KEYS[0].at) {
+    const first = LIGHT_KEYS[0];
+    return { key: first.key, fill: first.fill, rim: first.rim };
+  }
+  const lastKey = LIGHT_KEYS[LIGHT_KEYS.length - 1];
+  if (value >= lastKey.at) return { key: lastKey.key, fill: lastKey.fill, rim: lastKey.rim };
+  let index = 0;
+  for (let i = 0; i < LIGHT_KEYS.length - 1; i += 1) {
+    if (value >= LIGHT_KEYS[i].at && value <= LIGHT_KEYS[i + 1].at) {
+      index = i;
+      break;
+    }
+  }
+  const from = LIGHT_KEYS[index];
+  const to = LIGHT_KEYS[index + 1];
+  const t = glide((value - from.at) / (to.at - from.at || 1));
+  return {
+    key: lerp(from.key, to.key, t),
+    fill: lerp(from.fill, to.fill, t),
+    rim: lerp(from.rim, to.rim, t),
+  };
+}
+
+/**
+ * Act II, part by part: what the exploded stack names, in the order the case
+ * opens. The stage draws a hairline from each of these to its own position in
+ * the frame; the copy is one line, because the object is the diagram.
+ */
+export type ExplodedPartId = "crystal" | "bezel" | "dial" | "hands" | "movement";
+
+export type ExplodedPart = {
+  id: ExplodedPartId;
+  label: string;
+  spec: string;
+};
+
+export const EXPLODED_PARTS: readonly ExplodedPart[] = [
+  { id: "crystal", label: "Crystal", spec: "Sapphire, 1.4 mm box section" },
+  { id: "bezel", label: "Bezel", spec: "18k gold, bevelled by hand" },
+  { id: "dial", label: "Dial", spec: "Grand feu enamel, guilloché" },
+  { id: "hands", label: "Hands", spec: "Gold batons, blued seconds" },
+  { id: "movement", label: "H-12", spec: "217 parts, 4 Hz, 72 h" },
+];
+
+/**
+ * When the leaders belong on screen: in after the case has begun to open, out
+ * before the dive onto the balance. Both edges are ramps, not switches.
+ */
+export function leaderOpacityAt(progress: number): number {
+  const value = Math.min(1, Math.max(0, progress || 0));
+  const inRamp = (value - 0.25) / 0.07;
+  const outRamp = (0.65 - value) / 0.06;
+  return Math.min(1, Math.max(0, Math.min(inRamp, outRamp)));
+}
+
+/**
+ * The sound layer, as scroll: a room that opens a little for the mesure, and an
+ * escapement that comes forward for its own act. Levels are 0 → 1 multipliers
+ * for the two beds in `room-tone.ts`, sampled from the same progress the lens
+ * reads, so the tick swells exactly when the balance is on screen.
+ */
+export type SoundLevel = { room: number; tick: number };
+
+export function soundLevelAt(progress: number): SoundLevel {
+  const at = Math.min(1, Math.max(0, progress || 0));
+  const ramp = (from: number, to: number, t: number) => from + (to - from) * glide(t);
+  // Room: quiet under the macro, a touch more air for the measure, then steady.
+  let room: number;
+  if (at <= 0.36) room = ramp(0.5, 0.66, at / 0.36);
+  else if (at <= 0.7) room = ramp(0.66, 0.52, (at - 0.36) / 0.34);
+  else room = ramp(0.52, 0.56, (at - 0.7) / 0.3);
+  // Tick: present from the first frame, unmistakable in Act III, receding after.
+  let tick: number;
+  if (at <= 0.25) tick = ramp(0.12, 0.24, at / 0.25);
+  else if (at <= 0.36) tick = ramp(0.24, 0.32, (at - 0.25) / 0.11);
+  else if (at <= 0.7) tick = ramp(0.32, 1, (at - 0.36) / 0.34);
+  else tick = ramp(1, 0.42, (at - 0.7) / 0.3);
+  return { room, tick };
+}
+
+/**
  * A balance is described by its frequency, not its speed: 28,800 vibrations an
  * hour is 4 full oscillations a second, and that is what the escapement macro
  * turns at. Amplitude is in radians — near 4.2 at rest, which is the ~240° a

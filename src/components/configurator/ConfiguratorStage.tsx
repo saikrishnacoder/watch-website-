@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import type { ConfiguratorState, ConfiguratorStepId } from "../../data/configurator";
+import { createFrameGovernor, governedPixelRatio } from "../../lib/frame-governor";
 import { reportStage } from "../../lib/stage-load";
 import { cappedPixelRatio } from "../../lib/watch-quality";
 import { buildConfiguratorModel, CONFIGURATOR_VIEWS, type ConfiguratorModel } from "../../lib/watch-model";
@@ -100,7 +101,8 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
 
     // The pixel-ratio ceiling this renderer is allowed. A software rasteriser
     // draws at half resolution; everything else at the tier's cap.
-    const dprCap = isSoftwareRenderer(renderer) ? 0.5 : QUALITY[quality].dpr;
+    const software = isSoftwareRenderer(renderer);
+    const dprCap = software ? 0.5 : QUALITY[quality].dpr;
 
     const scene = new THREE.Scene();
     const camera = createStudioCamera(1);
@@ -149,7 +151,7 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     };
     canvas.addEventListener("keydown", onKeyDown);
 
-    let downgraded = false;
+    const governor = createFrameGovernor();
     const measure = () => {
       const width = wrap.clientWidth || 1;
       const height = wrap.clientHeight || 1;
@@ -157,9 +159,10 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
       // the window to another monitor or changing zoom moves devicePixelRatio,
       // and a ratio fixed at mount would quietly drift past the budget.
       renderer.setPixelRatio(
-        downgraded
-          ? Math.min(1, dprCap)
-          : cappedPixelRatio(quality, window.devicePixelRatio),
+        governedPixelRatio(
+          software ? dprCap : cappedPixelRatio(quality, window.devicePixelRatio),
+          governor.degraded,
+        ),
       );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
@@ -174,9 +177,6 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     let disposed = false;
     let onscreen = true;
     let lastTime = performance.now();
-    let frames = 0;
-    let windowStart = performance.now();
-    let slowFrames = 0;
 
     const renderOnce = (now: number) => {
       const elapsed = (now - lastTime) / 1000;
@@ -204,18 +204,10 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     const loop = (now: number) => {
       const started = now;
       renderOnce(now);
-      frames += 1;
-      if (now - started > 26) slowFrames += 1;
-      if (now - windowStart >= 1000) {
-        const fps = Math.round((frames * 1000) / (now - windowStart));
-        onPerfRef.current?.(fps);
-        if (!downgraded && slowFrames > 18 && fps < 48) {
-          downgraded = true;
-          measure();
-        }
-        frames = 0;
-        slowFrames = 0;
-        windowStart = now;
+      const window = governor.sample(now, performance.now() - started);
+      if (window) {
+        onPerfRef.current?.(window.fps);
+        if (window.degrade) measure();
       }
       if (stillRef.current && settled()) {
         running = false;

@@ -2,8 +2,9 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import type { WatchDesign } from "../../config/types";
 import { buildWatchModel, type WatchModel } from "../../lib/watch-model";
+import { cappedPixelRatio } from "../../lib/watch-quality";
+import { createFrameGovernor, governedPixelRatio } from "../../lib/frame-governor";
 import {
-  QUALITY,
   createStudioCamera,
   createStudioRenderer,
   disposeObject,
@@ -72,11 +73,17 @@ export default function WatchScene({ design, paused = false, className = "" }: W
     let elapsed = 0;
     let last = performance.now();
     let visible = true;
+    const governor = createFrameGovernor();
 
     const resize = () => {
       const width = canvas.clientWidth || 480;
       const height = canvas.clientHeight || 480;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, QUALITY[quality.current].dpr));
+      renderer.setPixelRatio(
+        governedPixelRatio(
+          cappedPixelRatio(quality.current, window.devicePixelRatio),
+          governor.degraded,
+        ),
+      );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.fov = width / height < 0.9 ? 38 : 32;
@@ -126,7 +133,9 @@ export default function WatchScene({ design, paused = false, className = "" }: W
         root.rotation.x = -0.1 + Math.sin(elapsed * 0.4) * 0.04;
         model?.tick(elapsed);
       }
+      const drawStart = performance.now();
       renderer.render(scene, camera);
+      if (governor.sample(drawStart, performance.now() - drawStart)?.degrade) resize();
     };
 
     resize();

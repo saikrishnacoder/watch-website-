@@ -21,9 +21,11 @@ import {
   type CameraPath,
   type Vec3,
 } from "../../lib/journey";
-import { pathsFor } from "../../lib/journey";
+import { EXPLODED_PARTS, leaderOpacityAt, lightStateAt, pathsFor } from "../../lib/journey";
 import { story } from "../../lib/story-state";
 import { reportStage } from "../../lib/stage-load";
+import { createFrameGovernor, governedPixelRatio } from "../../lib/frame-governor";
+import { cappedPixelRatio } from "../../lib/watch-quality";
 
 /**
  * The bench.
@@ -83,12 +85,12 @@ type Props = {
   design: WatchDesign;
   quality: WatchQuality;
   pinRef: React.RefObject<HTMLDivElement | null>;
+  /** The HTML overlay of Act II's leaders; this stage places each one. */
+  leadersRef?: React.RefObject<HTMLDivElement | null>;
   still?: boolean;
   onFail: () => void;
   onReady: () => void;
 };
-
-const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
 const resolvePivot = (key: CameraKey, balance: THREE.Vector3): Vec3 =>
   key.anchor === "balance" ? [balance.x, balance.y, balance.z] : [0, 0, 0];
@@ -99,7 +101,15 @@ const offsetKey = (key: CameraKey, pivot: Vec3): CameraKey => ({
   target: [key.target[0] + pivot[0], key.target[1] + pivot[1], key.target[2] + pivot[2]],
 });
 
-export function JourneyStage({ design, quality, pinRef, still = false, onFail, onReady }: Props) {
+export function JourneyStage({
+  design,
+  quality,
+  pinRef,
+  leadersRef,
+  still = false,
+  onFail,
+  onReady,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onFail, onReady });
   callbacks.current = { onFail, onReady };
@@ -273,11 +283,81 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
     const orbit = new THREE.Quaternion();
     const euler = new THREE.Euler();
 
+    // Act II's leaders: one hairline and one line of spec per part, placed by
+    // projecting the part itself into the frame. It is the object that draws
+    // the diagram; the overlay only carries the type.
+    const leadersHost = leadersRef?.current ?? null;
+    const leadersById = new Map<string, HTMLElement>();
+    if (leadersHost) {
+      for (const part of EXPLODED_PARTS) {
+        const el = leadersHost.querySelector<HTMLElement>(`[data-part="${part.id}"]`);
+        if (el) leadersById.set(part.id, el);
+      }
+    }
+    const partWorld = new THREE.Vector3();
+    const projected = new THREE.Vector3();
+    // Whether the overlay is a projected leader or a key, decided by width.
+    let keyLeaders = pin.clientWidth < 1024;
+
+    const updateLeaders = (pose: CameraKey) => {
+      if (!leadersHost) return;
+      const opacity = still ? 0 : leaderOpacityAt(pose.at);
+      const live = opacity > 0.001;
+      leadersHost.style.opacity = opacity.toFixed(3);
+      // Hidden means hidden: an opacity-0 label still occupies a box, and a
+      // leader that is not being drawn must not be measured or found at all.
+      leadersHost.style.visibility = live ? "visible" : "hidden";
+      leadersHost.classList.toggle("is-live", live);
+      if (!live) return;
+      // Under 1024px the copy column is wide enough to sit under any label
+      // projected onto a part, so the same overlay reads as a key at the head of
+      // the stage instead — same dot, same hairline, same one line of spec, laid
+      // out by CSS; the stage only decides whether it is on screen.
+      if (keyLeaders) {
+        if (leadersHost.dataset.placed === "1") {
+          for (const el of leadersById.values()) {
+            el.style.transform = "";
+            el.style.visibility = "";
+          }
+          delete leadersHost.dataset.placed;
+        }
+        return;
+      }
+      leadersHost.dataset.placed = "1";
+      const width = pin.clientWidth || 1;
+      const height = pin.clientHeight || 1;
+      for (const part of EXPLODED_PARTS) {
+        const el = leadersById.get(part.id);
+        if (!el) continue;
+        layers[part.id].getWorldPosition(partWorld);
+        projected.copy(partWorld).project(camera);
+        if (projected.z > 1 || projected.z < -1) {
+          el.style.visibility = "hidden";
+          continue;
+        }
+        const x = Math.min(width - 8, Math.max(8, (projected.x * 0.5 + 0.5) * width));
+        const y = Math.min(height - 12, Math.max(12, (-projected.y * 0.5 + 0.5) * height));
+        el.style.visibility = "visible";
+        el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        // A leader always runs toward the room it has: right on the left half of
+        // the frame, left on the right half.
+        el.classList.toggle("is-flipped", x > width * 0.56);
+      }
+    };
+
+    // Resolution is the first thing given up when a frame runs long; the model's
+    // own tier was chosen once, at mount, and does not change under the user.
+    const governor = createFrameGovernor();
+
     const resize = () => {
       const width = pin.clientWidth || 1;
       const height = pin.clientHeight || 1;
+      keyLeaders = width < 1024;
       renderer.setPixelRatio(
-        software ? 0.5 : Math.min(window.devicePixelRatio || 1, tier === "low" ? 1.5 : 2),
+        governedPixelRatio(
+          software ? 0.5 : cappedPixelRatio(tier, window.devicePixelRatio),
+          governor.degraded,
+        ),
       );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
@@ -291,7 +371,7 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
       }
     };
 
-    const applyPose = (pose: CameraKey, delta: number) => {
+    const applyPose = (pose: CameraKey) => {
       // The orbit is the camera's, not the watch's: the case stays square to the
       // bench while the lens walks around it, which is how the exploded plates
       // read as depth rather than as a spinning prop.
@@ -333,24 +413,14 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
 
       model.root.rotation.set(pose.tilt * 0.4, 0, 0);
 
-      // Light states: the macro is lit tight, the measure is lit broad and flat,
-      // the inheritance warms and lets the key sweep the meridian.
-      const actIndex = pose.at < 0.25 ? 0 : pose.at < 0.65 ? 1 : pose.at < 0.85 ? 2 : 3;
-      const blend = actIndex === 0 ? clamp01(pose.at / 0.25) : 1;
-      const keyBase = actIndex === 0 ? 1.7 : actIndex === 1 ? 2.15 : actIndex === 2 ? 2.5 : 2.3;
-      lights.key.intensity = THREE.MathUtils.damp(lights.key.intensity, keyBase, 3, delta) + blend * 0;
-      lights.fill.intensity = THREE.MathUtils.damp(
-        lights.fill.intensity,
-        actIndex === 2 ? 0.3 : 0.55,
-        3,
-        delta,
-      );
-      lights.rim.intensity = THREE.MathUtils.damp(
-        lights.rim.intensity,
-        actIndex === 1 ? 1.85 : 1.35,
-        3,
-        delta,
-      );
+      // Lighting is sampled from the same progress as the camera, not switched
+      // when an act begins: the macro is lit tight, the measure broad and flat,
+      // the escapement sculpted by its rim, the inheritance warm for the sweep.
+      // No damping here — dragging the scrollbar back must relight backwards.
+      const light = lightStateAt(pose.at);
+      lights.key.intensity = light.key;
+      lights.fill.intensity = light.fill;
+      lights.rim.intensity = light.rim;
       lights.key.position.set(
         -2.8 + pose.sweep * 6.2 + pointer.x * 1.1,
         3.6 - pointer.y * 0.6,
@@ -387,11 +457,13 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
       pointer.x = THREE.MathUtils.damp(pointer.x, pointer.targetX, 4, delta);
       pointer.y = THREE.MathUtils.damp(pointer.y, pointer.targetY, 4, delta);
       userSpin = THREE.MathUtils.damp(userSpin, userSpinTarget, 5, delta);
-      applyPose(userSpin === 0 ? pose : { ...pose, spin: pose.spin + userSpin }, delta);
+      applyPose(userSpin === 0 ? pose : { ...pose, spin: pose.spin + userSpin });
 
       model.tick(elapsed);
       watchClock.value = elapsed;
       if (guillocheMaterial) guillocheMaterial.uniforms.uTime.value = elapsed;
+      model.root.updateMatrixWorld();
+      updateLeaders(pose);
 
       // On a software rasteriser a full-frame draw costs the scroll its frames.
       // It gets one composed still per act instead — the camera still travels,
@@ -406,9 +478,13 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
         if (firstFrame) reportStage("frame");
         const started = performance.now();
         renderer.render(scene, camera);
-        renderCost = renderCost * 0.6 + (performance.now() - started) * 0.4;
+        const drawMs = performance.now() - started;
+        renderCost = renderCost * 0.6 + drawMs * 0.4;
         lastRender = performance.now();
         renderGap = renderCost > 20 ? Math.min(480, renderCost * 3) : 0;
+        // The governor sees the draw cost, not the throttled wall clock: a stage
+        // that keeps up by skipping frames is still a stage drawing slowly.
+        if (governor.sample(now, drawMs)?.degrade) resize();
         if (firstFrame) {
           drawn = true;
           canvas.classList.add("is-ready");
@@ -438,7 +514,7 @@ export function JourneyStage({ design, quality, pinRef, still = false, onFail, o
 
     if (still) {
       // One composed frame, no loop: reduced motion gets the still life itself.
-      applyPose(resolvedKey(1), 0.016);
+      applyPose(resolvedKey(1));
       model.tick(elapsed);
       renderer.render(scene, camera);
       reportStage("frame");

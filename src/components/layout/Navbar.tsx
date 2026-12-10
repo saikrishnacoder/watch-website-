@@ -8,6 +8,7 @@ import { useCabinet } from "../../context/CabinetContext";
 import { useCart } from "../../context/CartContext";
 import { useMotion } from "../../context/MotionContext";
 import { useUI } from "../../context/UIContext";
+import { nextMegaOpen, navHidesOnScroll } from "../../lib/nav-menu";
 
 const SECONDARY_LINKS = [
   { to: "/", label: "Home" },
@@ -29,6 +30,7 @@ export function Navbar() {
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [mega, setMega] = useState(false);
+  const megaHoverOpened = useRef(false);
   const location = useLocation();
   const headerRef = useRef<HTMLDivElement>(null);
   const navListRef = useRef<HTMLUListElement>(null);
@@ -42,14 +44,22 @@ export function Navbar() {
 
   useEffect(() => {
     let last = 0;
+    let idle: ReturnType<typeof setTimeout> | undefined;
     const onScroll = () => {
       const y = window.scrollY;
       setScrolled(y > 12);
-      setHidden(y > last && y > 160 && !mega);
+      setHidden(navHidesOnScroll(y, last, mega));
       last = y;
+      // Tucked away while the page is moving, back the moment it stops: a bar
+      // parked off-screen leaves its links unreachable.
+      clearTimeout(idle);
+      idle = setTimeout(() => setHidden(false), 420);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      clearTimeout(idle);
+      window.removeEventListener("scroll", onScroll);
+    };
   }, [mega]);
 
   useEffect(() => {
@@ -112,8 +122,8 @@ export function Navbar() {
       <div className={`utility-bar ${hidden && !menuOpen ? "is-hidden" : ""}`}>
         <span>{site.brand.seal}</span>
         <div>
-          <NavLink to="/finder">Watch Finder</NavLink>
-          <NavLink to="/heritage">Heritage</NavLink>
+          <NavLink to="/finder">WATCH FINDER</NavLink>
+          <NavLink to="/heritage">HERITAGE</NavLink>
           <button
             type="button"
             className="motion-toggle"
@@ -126,7 +136,11 @@ export function Navbar() {
       </div>
       <div
         className={`nav ${scrolled || mega ? "is-scrolled" : ""} ${hidden && !menuOpen ? "is-hidden" : ""}`}
-        onMouseLeave={() => setMega(false)}
+        onFocus={() => setHidden(false)}
+        onMouseLeave={() => {
+          megaHoverOpened.current = false;
+          setMega(false);
+        }}
       >
         <BrandMark />
         <nav className="nav-primary" aria-label="Main">
@@ -143,10 +157,17 @@ export function Navbar() {
                 className={mega ? "active" : ""}
                 aria-expanded={mega}
                 aria-controls="nav-mega"
-                onClick={() => setMega((open) => !open)}
-                onMouseEnter={() => setMega(true)}
+                onClick={() => {
+                  const hoverOpened = megaHoverOpened.current;
+                  megaHoverOpened.current = false;
+                  setMega((open) => nextMegaOpen(open, hoverOpened));
+                }}
+                onMouseEnter={() => {
+                  megaHoverOpened.current = true;
+                  setMega(true);
+                }}
               >
-                Watches
+                WATCHES
               </button>
               {mega && (
                 <div className="mega" id="nav-mega">
@@ -173,13 +194,13 @@ export function Navbar() {
               )}
             </li>
             <li>
-              <NavLink to="/finder">Watch Finder</NavLink>
+              <NavLink to="/finder">WATCH FINDER</NavLink>
             </li>
             <li>
-              <NavLink to="/maison">World of {site.brand.name}</NavLink>
+              <NavLink to="/maison">WORLD OF {site.brand.name}</NavLink>
             </li>
             <li>
-              <NavLink to="/boutique">Boutiques</NavLink>
+              <NavLink to="/boutique">BOUTIQUES</NavLink>
             </li>
             <li className="nav-secondary">
               <ul>
