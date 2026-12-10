@@ -15,6 +15,7 @@ import {
   compositionLine,
   dialOption,
   dialOptions,
+  encodeConfig,
   formatMoney,
   leadLabel,
   markerOption,
@@ -22,6 +23,7 @@ import {
   normaliseEngraving,
   priceBreakdown,
   readConfig,
+  requestPath,
   sharePath,
   shareUrl,
   strapOption,
@@ -39,6 +41,7 @@ import { applyMeta } from "../lib/seo";
 import { ConfiguratorStage, type ConfiguratorStageHandle } from "../components/configurator/ConfiguratorStage";
 import { WatchFace } from "../components/watch/WatchFace";
 import { StageLoader } from "../components/ui/StageLoader";
+import { useStageHandoff } from "../lib/use-stage-handoff";
 import { Reveal } from "../components/ui/Reveal";
 
 type OptionRow = {
@@ -49,7 +52,7 @@ type OptionRow = {
   swatch: string;
 };
 
-const WATCH = site.products[0];
+const WATCH = site.products.find((product) => product.slug === "horizon-34") ?? site.products[0];
 
 function optionsFor(step: ConfiguratorStepId): OptionRow[] {
   if (step === "case") return caseOptions;
@@ -99,17 +102,24 @@ export function Configurator() {
   const [failed, setFailed] = useState(!webgl || lowPower || softwareGL);
   const [armed, setArmed] = useState(false);
   const [ready, setReady] = useState(false);
+  const loaderGone = useStageHandoff(ready);
   const [fps, setFps] = useState<number | null>(null);
   const [manualLink, setManualLink] = useState("");
   const stage = useRef<ConfiguratorStageHandle>(null);
   const quoteRef = useRef<HTMLDivElement>(null);
   const enteredFromLink = useRef(
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).has("c"),
+    typeof window !== "undefined" &&
+      ["c", "case", "dial", "markers", "strap"].some((key) =>
+        new URLSearchParams(window.location.search).has(key),
+      ),
   );
   const step = STEPS[stepIndex];
   const total = configPrice(state);
   const weeks = configWeeks(state);
   const breakdown = priceBreakdown(state);
+
+  const totalRef = useRef(total);
+  totalRef.current = total;
 
   useEffect(() => {
     track("configurator_viewed", {
@@ -121,8 +131,10 @@ export function Configurator() {
   }, []);
 
   useEffect(() => {
-    track("configurator_step_viewed", { step: step.id, index: step.index, price: total });
-  }, [step.id, step.index, total]);
+    // One step view per arrival at a step, never per option chosen: the funnel
+    // counts exposures, and the price is read through the ref at that moment.
+    track("configurator_step_view", { step: step.id, index: step.index, price: totalRef.current });
+  }, [step.id, step.index]);
 
   // The composition lives in the URL, so a reload or a pasted link restores it.
   useEffect(() => {
@@ -157,11 +169,12 @@ export function Configurator() {
         return { ...current, strap: id as ConfiguratorState["strap"] };
       });
       const option = optionsFor(stepId).find((row) => row.id === id);
-      track("configurator_option_selected", {
+      const before = optionsFor(stepId).find((row) => row.id === selectedId(state, stepId))?.price ?? 0;
+      track("configurator_option_select", {
         step: stepId,
         option: id,
-        price: configPrice(state) + (option?.price ?? 0) - (optionsFor(stepId).find((row) => row.id === selectedId(state, stepId))?.price ?? 0),
-        delta: option?.price ?? 0,
+        price: configPrice(state) - before + (option?.price ?? 0),
+        delta: (option?.price ?? 0) - before,
       });
     },
     [state],
@@ -183,11 +196,11 @@ export function Configurator() {
       await navigator.clipboard.writeText(url);
       setStatus("Link copied. Paste it anywhere — it restores this composition.");
       setManualLink("");
-      track("configurator_saved", { method: "link", price: total });
+      track("configurator_share", { method: "link", price: total, code: encodeConfig(state) });
     } catch {
       setManualLink(url);
       setStatus("Link ready. Your browser blocked the clipboard, so the link is below — select and copy it.");
-      track("configurator_saved", { method: "link_manual", price: total });
+      track("configurator_share", { method: "link_manual", price: total, code: encodeConfig(state) });
     }
   };
 
@@ -264,10 +277,10 @@ export function Configurator() {
     link.href = canvas.toDataURL("image/png");
     link.click();
     setStatus("Image saved. It carries the whole composition and the price.");
-    track("configurator_saved", { method: "image", price: total });
+    track("configurator_share", { method: "image", price: total, code: encodeConfig(state) });
   };
 
-  const requestLink = `/boutique?watch=${WATCH.slug}&composition=${encodeURIComponent(state.case)}-${state.dial}`;
+  const requestLink = requestPath(state, WATCH.slug);
 
   return (
     <div className="page cfg-page">
@@ -313,16 +326,19 @@ export function Configurator() {
                   onPerf={setFps}
                 />
               )}
-              {!ready && <StageLoader still={still} />}
+              {!loaderGone && <StageLoader still={still} />}
             </>
           )}
           <div className="cfg-vitrine-caption">
-            <span>
-              {step.index} / 05 · {step.label}
-            </span>{" "}
-            <span className="cfg-hint">
-              {still ? "Still frame" : "Drag, or arrow keys, to turn"}
+            <span className="cfg-shot-label">
+              <span>
+                {step.index} / 05 · {step.label}
+              </span>
+              <span className="cfg-shot" key={step.id}>
+                Camera · {step.shot}
+              </span>
             </span>
+            <span className="cfg-hint">{still ? "Still frame" : "Drag, or arrow keys, to turn"}</span>
           </div>
           {reduceMotion && !motionOn ? (
             <button className="cfg-motion" type="button" onClick={() => setMotionOn(true)}>
@@ -463,12 +479,15 @@ export function Configurator() {
             </dl>
             <div className="cfg-actions">
               <button type="button" className="btn" onClick={copyLink}>
-                Save this composition
+                Share this composition
               </button>
               <button type="button" className="btn btn-ghost" onClick={saveImage}>
                 Save as image
               </button>
             </div>
+            <p className="cfg-share-hint">
+              The link carries the five option codes, so a partner or a boutique opens exactly this watch at this price.
+            </p>
             <p className="cfg-status" role="status">
               {status}
             </p>
@@ -484,7 +503,9 @@ export function Configurator() {
             <Link
               className="btn btn-primary cfg-request"
               to={requestLink}
-              onClick={() => track("configurator_requested", { price: total, weeks })}
+              onClick={() =>
+                track("configurator_requested", { price: total, weeks, code: encodeConfig(state) })
+              }
             >
               Request this composition
             </Link>

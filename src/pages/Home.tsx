@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { site } from "../config/site";
 import { Customizer } from "../components/sections/Customizer";
-import { Hero } from "../components/sections/Hero";
+import { Journey } from "../components/sections/Journey";
 import { Picture } from "../components/ui/Picture";
 import { HeritageTeaser } from "../components/sections/HeritageTeaser";
 import { HorizontalLines } from "../components/sections/HorizontalLines";
@@ -22,7 +22,7 @@ export function Home() {
 
   return (
     <div className="page">
-      <Hero />
+      <Journey />
       <Marquee />
       <Identity />
       <HorizontalLines />

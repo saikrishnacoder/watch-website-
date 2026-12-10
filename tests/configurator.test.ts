@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import {
   BASE_PRICE,
   BASE_WEEKS,
@@ -17,10 +18,13 @@ import {
   normaliseEngraving,
   priceBreakdown,
   readConfig,
+  requestNote,
+  requestPath,
   shareUrl,
   toDesign,
   type ConfiguratorState,
 } from "../src/data/configurator";
+import { CONFIGURATOR_VIEWS } from "../src/lib/watch-model";
 import { metaForPath, sitemapRoutes } from "../src/config/seo";
 
 const configured: ConfiguratorState = {
@@ -149,5 +153,160 @@ describe("configurator page metadata", () => {
 
   it("appears once in the sitemap", () => {
     expect(sitemapRoutes().filter((route) => route.path === "/compose")).toHaveLength(1);
+  });
+});
+
+describe("configurator camera shots", () => {
+  const distance = (id: keyof typeof CONFIGURATOR_VIEWS) => {
+    const { position, target } = CONFIGURATOR_VIEWS[id];
+    return Math.hypot(
+      position[0] - target[0],
+      position[1] - target[1],
+      position[2] - target[2],
+    );
+  };
+
+  it("frames every step with its own shot, and the shot answers that step", () => {
+    // Case: a three-quarter flank, so the caseband and the crown read as depth.
+    const caseShot = CONFIGURATOR_VIEWS.case;
+    expect(Math.abs(caseShot.position[0])).toBeGreaterThan(2);
+
+    // Dial: straight down the axis of the dial, closer than the case.
+    expect(CONFIGURATOR_VIEWS.dial.position[0]).toBe(0);
+    expect(distance("dial")).toBeLessThan(distance("case"));
+
+    // Markers: a macro, close enough that a single index fills the frame.
+    expect(distance("markers")).toBeLessThan(2);
+
+    // Strap: pulled back below the dial, off-axis, so the strap falls in silhouette.
+    expect(distance("strap")).toBeGreaterThan(distance("case"));
+    expect(CONFIGURATOR_VIEWS.strap.target[1]).toBeLessThan(0);
+    expect(Math.abs(CONFIGURATOR_VIEWS.strap.position[0])).toBeGreaterThan(2);
+
+    // Engraving: the watch is turned over and the camera sits on the caseback.
+    expect(CONFIGURATOR_VIEWS.engraving.spin).toBeCloseTo(Math.PI);
+    expect(CONFIGURATOR_VIEWS.engraving.target[2]).toBeLessThan(0);
+    expect(distance("engraving")).toBeLessThan(3);
+  });
+
+  it("has one shot per step and no stray steps", () => {
+    expect(Object.keys(CONFIGURATOR_VIEWS).sort()).toEqual(STEPS.map((step) => step.id).sort());
+  });
+
+  it("names the camera move for every step, so the stage can show it", () => {
+    for (const step of STEPS) {
+      expect(step.shot.length).toBeGreaterThan(8);
+    }
+    const shots = STEPS.map((step) => step.shot);
+    expect(new Set(shots).size).toBe(shots.length);
+  });
+});
+
+describe("configurator request handoff", () => {
+  it("writes the priced composition into the boutique request", () => {
+    const note = requestNote(configured);
+    expect(note).toContain(formatMoney(configPrice(configured)));
+    expect(note).toContain(CONFIRMATION.toLowerCase());
+    expect(note).toContain(leadLabel(configWeeks(configured)));
+    expect(note).toContain(encodeConfig(configured));
+    expect(note).toContain(configured.engraving);
+    expect(note.length).toBeLessThanOrEqual(600);
+
+    const path = requestPath(configured, "horizon-34");
+    expect(path.startsWith("/boutique?watch=horizon-34&message=")).toBe(true);
+    const message = new URL(path, "https://horloge.watch").searchParams.get("message");
+    expect(message).toBe(note);
+  });
+
+  it("reads spelled-out parameters as well as the compact code", () => {
+    expect(readConfig("?case=gold&dial=midnight&markers=arabic&strap=bracelet-steel&engraving=For%20A.")).toEqual({
+      case: "gold",
+      dial: "midnight",
+      markers: "arabic",
+      strap: "bracelet-steel",
+      engraving: "For A.",
+    });
+    expect(readConfig("?case=gold")).toEqual({ ...DEFAULT_CONFIG, case: "gold" });
+  });
+});
+
+describe("configurator funnel events", () => {
+  const memory = (): Storage => {
+    const map = new Map<string, string>();
+    return {
+      getItem: (key: string) => map.get(key) ?? null,
+      setItem: (key: string, value: string) => void map.set(key, value),
+      removeItem: (key: string) => void map.delete(key),
+      clear: () => map.clear(),
+      key: (index: number) => Array.from(map.keys())[index] ?? null,
+      get length() {
+        return map.size;
+      },
+    } as Storage;
+  };
+
+  it("delivers the three events to the sink with one session and visitor id", async () => {
+    const sink: Array<Record<string, unknown>> = [];
+    const fake = {
+      localStorage: memory(),
+      sessionStorage: memory(),
+      dataLayer: [] as unknown[],
+      dispatchEvent: (event: Event) => {
+        sink.push((event as CustomEvent<Record<string, unknown>>).detail);
+        return true;
+      },
+    };
+    (globalThis as unknown as { window?: unknown }).window = fake;
+    try {
+      fake.localStorage.setItem("horloge-consent", "all");
+      const { track, sessionId, visitorId } = await import("../src/lib/analytics");
+      track("configurator_step_view", { step: "case", index: 1, price: 22950 });
+      track("configurator_option_select", { step: "case", option: "gold", price: 23250 });
+      track("configurator_share", { method: "link" });
+
+      expect(sink.map((row) => row.event)).toEqual([
+        "configurator_step_view",
+        "configurator_option_select",
+        "configurator_share",
+      ]);
+      expect(sink[0].session).toBe(sessionId());
+      expect(sink[0].visitor).toBe(visitorId());
+      expect(String(sink[0].session)).not.toBe("");
+      expect(fake.dataLayer).toHaveLength(3);
+      expect(sink[2].method).toBe("link");
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    }
+  });
+
+  it("sends nothing without full consent", async () => {
+    const sink: unknown[] = [];
+    const fake = {
+      localStorage: memory(),
+      sessionStorage: memory(),
+      dispatchEvent: (event: Event) => {
+        sink.push(event);
+        return true;
+      },
+    };
+    (globalThis as unknown as { window?: unknown }).window = fake;
+    try {
+      fake.localStorage.setItem("horloge-consent", "essential");
+      const { track } = await import("../src/lib/analytics");
+      track("configurator_step_view", { step: "case" });
+      expect(sink).toHaveLength(0);
+    } finally {
+      delete (globalThis as unknown as { window?: unknown }).window;
+    }
+  });
+
+  it("keeps the page on the reporting taxonomy", () => {
+    const page = readFileSync(new URL("../src/pages/Configurator.tsx", import.meta.url), "utf8");
+    expect(page).toContain('"configurator_step_view"');
+    expect(page).toContain('"configurator_option_select"');
+    expect(page).toContain('"configurator_share"');
+    expect(page).not.toContain("configurator_step_viewed");
+    expect(page).not.toContain("configurator_option_selected");
+    expect(page).not.toContain("configurator_saved");
   });
 });

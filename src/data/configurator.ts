@@ -79,6 +79,8 @@ export const STEPS: {
   lede: string;
   /** What the camera turns to. */
   focus: ConfiguratorStepId;
+  /** The camera move, shown on the stage so the visitor sees the bench turn to them. */
+  shot: string;
 }[] = [
   {
     id: "case",
@@ -87,6 +89,7 @@ export const STEPS: {
     title: "Step one — the case",
     lede: "Eight metres from the kiln, every caseband is turned on a lathe and bevelled by hand. Choose the metal.",
     focus: "case",
+    shot: "Case flank, three-quarter",
   },
   {
     id: "dial",
@@ -95,6 +98,7 @@ export const STEPS: {
     title: "Step two — the dial",
     lede: "Five registers, each lacquered or brushed in the atelier. The gold meridian at twelve stays on every one.",
     focus: "dial",
+    shot: "Dial, straight down",
   },
   {
     id: "markers",
@@ -103,6 +107,7 @@ export const STEPS: {
     title: "Step three — the markers",
     lede: "Applied or printed, faceted or round. Each application is set by hand under a loupe.",
     focus: "markers",
+    shot: "Macro on the indices",
   },
   {
     id: "strap",
@@ -111,6 +116,7 @@ export const STEPS: {
     title: "Step four — the strap",
     lede: "Alligator stitched with a single needle, or an integrated bracelet finished to the same standard as the case.",
     focus: "strap",
+    shot: "Pulled back, strap silhouette",
   },
   {
     id: "engraving",
@@ -119,6 +125,7 @@ export const STEPS: {
     title: "Step five — the engraving",
     lede: "Up to twenty-four characters, engraved between the lugs and filled with rhodium. Turn the watch over to read it.",
     focus: "engraving",
+    shot: "Turned over, caseback macro",
   },
 ];
 
@@ -276,9 +283,36 @@ export function decodeConfig(code: string | null | undefined): ConfiguratorState
   return state;
 }
 
+/**
+ * A composition read from either the compact `c=` code the share button writes,
+ * or the spelled-out parameters a client or a boutique may type by hand:
+ * `/compose?case=gold&dial=midnight&strap=alligator-noir`.
+ */
 export function readConfig(search: string) {
   const params = new URLSearchParams(search);
-  return decodeConfig(params.get("c") ?? new URLSearchParams(search.replace(/^\?/, "")).get("c"));
+  const code = params.get("c");
+  if (code) return decodeConfig(code);
+
+  const named = ["case", "dial", "markers", "strap"].map((key) => params.get(key) ?? "");
+  if (!named.some(Boolean)) return decodeConfig(null);
+  const engraving = params.get("engraving");
+  const encoded = engraving ? `${named.join(".")}.${base64Url(engraving)}` : named.join(".");
+  return decodeConfig(encoded);
+}
+
+/** The note that travels with a composition request, so the atelier reads the price. */
+export function requestNote(state: ConfiguratorState) {
+  const engraved = state.engraving.trim();
+  return [
+    `Composition — ${compositionLine(state)}${engraved ? `, caseback engraved “${engraved}”` : ""}.`,
+    `${formatMoney(configPrice(state))}, ${CONFIRMATION.toLowerCase()}, ready in about ${leadLabel(configWeeks(state))}.`,
+    `Code ${encodeConfig(state)}.`,
+  ].join(" ");
+}
+
+/** The request CTA: the boutique form opens with the composition and its price already written. */
+export function requestPath(state: ConfiguratorState, watchSlug: string) {
+  return `/boutique?watch=${encodeURIComponent(watchSlug)}&message=${encodeURIComponent(requestNote(state))}`;
 }
 
 export function sharePath(state: ConfiguratorState) {

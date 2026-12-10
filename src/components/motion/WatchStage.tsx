@@ -9,10 +9,12 @@ import {
   createStudioCamera,
   createStudioRenderer,
   disposeObject,
+  easeOutExpo,
   installStudioEnvironment,
   installStudioLights,
   isSoftwareRenderer,
   smoothstep,
+  springStep,
   type WatchQuality,
 } from "../../lib/watch-studio";
 
@@ -162,17 +164,26 @@ export function WatchStage({
     let drawn = false;
     let lastState = "";
 
-    // Reveal: a spring from macro to the full case, started just after the
-    // first frame so the initial paint is never the macro frame.
-    const reveal = { value: 0, velocity: 0 };
-    const revealStart = performance.now() + 520;
+    // The opening move: macro on the gold meridian, a short beat for the
+    // preloader, then a 2.5 s ease-out-expo dolly back to the full case.
+    let revealStart = 0;
+    const REVEAL_MS = 2500;
     const macroPos = new THREE.Vector3();
     const macroTarget = new THREE.Vector3();
+    const meridianWorld = new THREE.Vector3();
+    const meridianNormal = new THREE.Vector3();
     const cameraTarget = new THREE.Vector3();
     const crownWorld = new THREE.Vector3();
     const crownNdc = new THREE.Vector3();
     const crown = model.root.getObjectByName("crown");
+    const meridian = model.root.getObjectByName("meridian");
     const crownPose = { hover: 0, angle: 0 };
+    // A damped spring, not a sine: the case receives small impulses and settles
+    // between them, the way a watch does on a bench pad.
+    const breath = { value: 0, velocity: 0 };
+    let nextBreath = 2.4;
+    let baseFov = 32;
+    const CROWN_TURN = THREE.MathUtils.degToRad(2);
 
     const readScroll = () => {
       const rect = track.getBoundingClientRect();
@@ -192,7 +203,8 @@ export function WatchStage({
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       // Portrait screens need a wider field so the strap still fits.
-      camera.fov = camera.aspect < 0.85 ? 40 : camera.aspect < 1.25 ? 35 : 32;
+      baseFov = camera.aspect < 0.85 ? 40 : camera.aspect < 1.25 ? 35 : 32;
+      camera.fov = baseFov;
       camera.updateProjectionMatrix();
     };
 
@@ -262,15 +274,19 @@ export function WatchStage({
       const arrive = smoothstep(0, 0.12, p);
       // The watch opens once, holds for the calibre, then closes again.
       const open = smoothstep(0.14, 0.42, p) * (1 - smoothstep(0.68, 0.9, p));
-      // The timed reveal assembles the watch; scroll keeps its own timeline.
-      reveal.velocity += (1 - reveal.value) * 26 * delta;
-      reveal.velocity *= Math.exp(-delta * 7.4);
-      reveal.value = Math.min(1, reveal.value + reveal.velocity * delta);
-      // A software rasteriser cannot carry a cinematic dolly, so it opens on
-      // the composed frame instead: one draw, then the loop goes quiet.
-      const revealed = software || still ? 1 : now > revealStart ? reveal.value : 0;
-      const revealEase = revealed * revealed * (3 - 2 * revealed);
+      // One weighted opening curve. It starts on the first composed frame and
+      // runs 2.5 s of ease-out-expo; a software rasteriser opens on the still.
+      const revealEase = software || still ? 1 : revealStart ? easeOutExpo((now - revealStart) / REVEAL_MS) : 0;
       const wide = 1 - revealEase;
+
+      // The idle float: impulses through a damped spring, so the case settles
+      // with momentum instead of tracking a sine wave.
+      if (elapsed > nextBreath) {
+        breath.velocity += 0.85;
+        nextBreath = elapsed + 3.6;
+      }
+      springStep(breath, 0, 22, 5.4, delta);
+      const breathe = breath.value;
 
       const scatter = (open + 0.18 * (1 - arrive)) * revealEase;
 
@@ -286,51 +302,77 @@ export function WatchStage({
 
       model.root.rotation.y =
         -0.58 + p * 1.0 + pointer.spin + pointer.x * 0.16;
-      model.root.rotation.x = -0.12 + pointer.y * 0.1 + 0.1 * open + Math.sin(elapsed * 0.3) * 0.02;
-      model.root.rotation.z = Math.sin(elapsed * 0.24) * 0.012;
+      model.root.rotation.x = -0.12 + pointer.y * 0.1 + 0.1 * open + breathe * 0.006;
+      model.root.rotation.z = breathe * 0.01;
       model.root.scale.setScalar(0.82 + 0.02 * Math.max(arrive, revealEase));
 
       const portrait = camera.aspect < 0.9;
       // On wide screens the copy holds the left third, so the watch sits right of centre.
       // On phones the copy owns the lower half, so the watch rides high and small.
       model.root.position.x = portrait ? 0 : 0.45;
-      model.root.position.y = portrait ? 1.35 : 0;
+      model.root.position.y = (portrait ? 1.35 : 0) + breathe * 0.014;
+      const distance =
+        (portrait ? 11.2 : 6.4) - arrive * 0.1 + open * (portrait ? 1.8 : 1.4);
       camera.position.set(
-        Math.sin(p * 0.8) * 0.45 * (1 - open) + pointer.x * 0.18,
-        0.18 + open * 0.18 - pointer.y * 0.12,
-        (portrait ? 11.2 : 6.4) - arrive * 0.1 + open * (portrait ? 1.8 : 1.4),
+        Math.sin(p * 0.8) * 0.45 * (1 - open),
+        0.18 + open * 0.18,
+        distance,
       );
       cameraTarget.set(0, open * 0.02, 0);
 
-      // Macro on the meridian at twelve, then the dolly back to the case.
-      if (wide > 0.0005) {
-        const lift = model.root.position.y;
-        macroTarget.set(0, lift + 0.5, 0.03);
-        macroPos.set(0.05, lift + 0.6, 0.3);
+      // Macro on the meridian at twelve, then the dolly back to the case. The
+      // camera sits on the dial's own normal, so the macro is a real bench view.
+      if (wide > 0.0005 && meridian) {
+        model.root.updateMatrixWorld(true);
+        meridian.getWorldPosition(meridianWorld);
+        meridian.getWorldDirection(meridianNormal);
+        macroTarget.copy(meridianWorld);
+        macroPos.copy(meridianWorld).addScaledVector(meridianNormal, 0.36);
+        macroPos.x += 0.02;
+        macroPos.y += 0.03;
         camera.position.lerp(macroPos, wide);
         cameraTarget.lerp(macroTarget, wide);
       }
 
-      // Near the crown the camera racks in on it and the crown turns, so the
-      // one detail that is never legible in a photograph reads on screen.
+      // Cursor parallax: the camera travels 2.5% of its distance toward the
+      // pointer, so the case reads as an object with depth, not a slide.
+      const parallax = distance * 0.025 * (1 - wide * 0.7);
+      camera.position.x += pointer.x * parallax;
+      camera.position.y -= pointer.y * parallax * 0.72;
+
+      // Near the crown the camera racks in on it and the crown turns two
+      // degrees, so the one detail a photograph never shows reads on screen.
       if (crown) {
         crown.getWorldPosition(crownWorld);
         crownNdc.copy(crownWorld).project(camera);
-        const distance = Math.hypot(crownNdc.x - pointer.x, crownNdc.y + pointer.y);
-        const near = 1 - smoothstep(0.06, 0.2, distance);
+        const crownDistance = Math.hypot(crownNdc.x - pointer.x, crownNdc.y + pointer.y);
+        const near = 1 - smoothstep(0.06, 0.2, crownDistance);
         crownPose.hover = THREE.MathUtils.damp(crownPose.hover, near, 6, delta);
         if (crownPose.hover > 0.002) {
           camera.position.z -= 0.55 * crownPose.hover;
           cameraTarget.lerp(crownWorld, 0.3 * crownPose.hover);
         }
-        crownPose.angle += crownPose.hover * delta * 1.9;
+        crownPose.angle = THREE.MathUtils.damp(
+          crownPose.angle,
+          CROWN_TURN * crownPose.hover,
+          7,
+          delta,
+        );
         crown.rotation.x = crownPose.angle;
+      }
+
+      // Rack focus: the lens shortens by a touch while the crown is in reach.
+      const rackedFov = baseFov - 2.2 * crownPose.hover;
+      if (Math.abs(camera.fov - rackedFov) > 0.01) {
+        camera.fov = rackedFov;
+        camera.updateProjectionMatrix();
       }
 
       camera.lookAt(cameraTarget);
 
       lights.key.position.set(2.8 + pointer.x * 1.4, 3.6 - pointer.y * 0.8, 3.4);
-      lights.rim.intensity = 1.15 + open * 0.5;
+      lights.fill.intensity = 0.5 + Math.max(0, pointer.x) * 0.18;
+      lights.rim.intensity = 1.3 + open * 0.5;
 
       model.tick(elapsed);
       watchClock.value = elapsed;
@@ -342,7 +384,7 @@ export function WatchStage({
       // rasteriser the sweeping second is excluded from the signature, so the
       // loop falls idle instead of holding the main thread for a photograph.
       const state = software
-        ? `${p.toFixed(4)}|${pointer.x.toFixed(3)}|${pointer.y.toFixed(3)}|${reveal.value.toFixed(4)}|${crownPose.hover.toFixed(2)}|${open.toFixed(3)}`
+        ? `${p.toFixed(4)}|${pointer.x.toFixed(3)}|${pointer.y.toFixed(3)}|${revealEase.toFixed(4)}|${crownPose.hover.toFixed(2)}|${open.toFixed(3)}`
         : "";
       if (now - lastRender >= renderGap && state !== lastState) {
         lastState = state;
@@ -360,6 +402,8 @@ export function WatchStage({
           canvas.classList.add("is-ready");
           reportStage("ready");
           callbacks.current.onReady?.();
+          // The opening dolly is timed from a drawn frame, never from mount.
+          if (!revealStart) revealStart = performance.now() + 260;
           if (still) {
             cancelAnimationFrame(frame);
             frame = 0;

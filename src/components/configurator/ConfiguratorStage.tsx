@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import * as THREE from "three";
 import type { ConfiguratorState, ConfiguratorStepId } from "../../data/configurator";
 import { reportStage } from "../../lib/stage-load";
+import { cappedPixelRatio } from "../../lib/watch-quality";
 import { buildConfiguratorModel, CONFIGURATOR_VIEWS, type ConfiguratorModel } from "../../lib/watch-model";
 import {
   createStudioCamera,
@@ -10,6 +11,8 @@ import {
   disposeObject,
   installStudioEnvironment,
   installStudioLights,
+  isSoftwareRenderer,
+  QUALITY,
   type WatchQuality,
 } from "../../lib/watch-studio";
 
@@ -95,6 +98,10 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     }
     reportStage("engine");
 
+    // The pixel-ratio ceiling this renderer is allowed. A software rasteriser
+    // draws at half resolution; everything else at the tier's cap.
+    const dprCap = isSoftwareRenderer(renderer) ? 0.5 : QUALITY[quality].dpr;
+
     const scene = new THREE.Scene();
     const camera = createStudioCamera(1);
     installStudioEnvironment(renderer, scene, quality);
@@ -142,9 +149,18 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     };
     canvas.addEventListener("keydown", onKeyDown);
 
+    let downgraded = false;
     const measure = () => {
       const width = wrap.clientWidth || 1;
       const height = wrap.clientHeight || 1;
+      // The cap is re-applied on every resize, not only at creation: dragging
+      // the window to another monitor or changing zoom moves devicePixelRatio,
+      // and a ratio fixed at mount would quietly drift past the budget.
+      renderer.setPixelRatio(
+        downgraded
+          ? Math.min(1, dprCap)
+          : cappedPixelRatio(quality, window.devicePixelRatio),
+      );
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
@@ -156,11 +172,11 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     let raf = 0;
     let running = false;
     let disposed = false;
+    let onscreen = true;
     let lastTime = performance.now();
     let frames = 0;
     let windowStart = performance.now();
     let slowFrames = 0;
-    let downgraded = false;
 
     const renderOnce = (now: number) => {
       const elapsed = (now - lastTime) / 1000;
@@ -195,7 +211,6 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
         onPerfRef.current?.(fps);
         if (!downgraded && slowFrames > 18 && fps < 48) {
           downgraded = true;
-          renderer.setPixelRatio(1);
           measure();
         }
         frames = 0;
@@ -211,7 +226,7 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     };
 
     const wake = () => {
-      if (disposed || running) return;
+      if (disposed || running || !onscreen) return;
       running = true;
       lastTime = performance.now();
       raf = requestAnimationFrame(loop);
@@ -257,6 +272,23 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     };
     document.addEventListener("visibilitychange", onVisibility);
 
+    // Offscreen or hidden: not one frame. The bench is a sales tool, and a
+    // configurator that keeps drawing below the fold spends the phone's battery
+    // on a canvas nobody is looking at.
+    const onscreenObserver = new IntersectionObserver(
+      (entries) => {
+        onscreen = entries.some((entry) => entry.isIntersecting);
+        if (onscreen) wake();
+        else {
+          running = false;
+          cancelAnimationFrame(raf);
+          raf = 0;
+        }
+      },
+      { rootMargin: "120px" },
+    );
+    onscreenObserver.observe(wrap);
+
     // Turning the watch by hand; a step change resets the manual offset.
     let dragging = false;
     let dragFrom = 0;
@@ -287,6 +319,7 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
       disposed = true;
       cancelAnimationFrame(raf);
       resize.disconnect();
+      onscreenObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       canvas.removeEventListener("pointerdown", onPointerDown);
       canvas.removeEventListener("pointermove", onPointerMove);
@@ -314,5 +347,5 @@ export const ConfiguratorStage = forwardRef<ConfiguratorStageHandle, Props>(func
     focusRef.current(step);
   }, [step]);
 
-  return <div className="cfg-stage" ref={wrapRef} data-cursor="orbit" />;
+  return <div className="cfg-stage" ref={wrapRef} data-cursor="plus" />;
 });

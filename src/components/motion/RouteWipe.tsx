@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMotion } from "../../context/MotionContext";
 import { useLocation } from "react-router-dom";
+import { WIPE_MS } from "../../lib/motion";
 
 /**
  * The route change is a gold-line wipe: the page curtain closes downward with
@@ -22,7 +23,7 @@ export function RouteWipe() {
     }
     if (pendingPath !== location.pathname) return; // the swap waits for the curtain
     if (phase === "out") {
-      const id = window.setTimeout(() => setPhase("idle"), 380);
+      const id = window.setTimeout(() => setPhase("idle"), WIPE_MS + 40);
       return () => window.clearTimeout(id);
     }
   }, [location.pathname, pendingPath, phase]);
@@ -38,7 +39,7 @@ export function RouteWipe() {
     const id = window.setTimeout(() => {
       setPendingPath(location.pathname);
       setPhase("out");
-    }, 340);
+    }, WIPE_MS);
     return () => window.clearTimeout(id);
   }, [location.pathname, reduceMotion]);
 

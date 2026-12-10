@@ -4,11 +4,12 @@ import { BlurTextReveal } from "../motion/BlurTextReveal";
 import { getProduct, site } from "../../config/site";
 import { useMotion } from "../../context/MotionContext";
 import { startRoomTone, type RoomTone } from "../../lib/room-tone";
-import { qualityTier } from "../../lib/watch-quality";
+import { deviceTier, tierQuality } from "../../lib/watch-quality";
 import { MagneticButton } from "../ui/MagneticButton";
 import { Picture } from "../ui/Picture";
 import { StageLoader } from "../ui/StageLoader";
 import { scheduleAfterPaint } from "../../lib/stage-load";
+import { useStageHandoff } from "../../lib/use-stage-handoff";
 import { WatchFace } from "../watch/WatchFace";
 
 const WatchStage = lazy(() =>
@@ -45,9 +46,14 @@ export function Hero() {
   // the LCP, so WebGL must never compete with it for the main thread.
   const [armed, setArmed] = useState(false);
   const [ready, setReady] = useState(false);
+  // The wait state outlives `ready` by one crossfade, so the live canvas fades
+  // up from a frame that is already painted rather than cutting to it.
+  const loaderGone = useStageHandoff(ready);
   // Reduced motion gets a composed still — not a photograph — and a one-tap
   // opt-in to the full motion. `still` is what the stage reads.
   const [motionOn, setMotionOn] = useState(false);
+  // The one tap that upgrades a poster device to the live scene.
+  const [force3d, setForce3d] = useState(false);
 
   const trackRef = useRef<HTMLDivElement>(null);
   const pinRef = useRef<HTMLDivElement>(null);
@@ -58,9 +64,21 @@ export function Hero() {
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 720], [0, quiet ? 0 : 160]);
   const scale = useTransform(scrollY, [0, 720], [1, quiet ? 1 : 1.08]);
-  // Devices too small to carry the scene get the still poster instead; nothing
-  // is downloaded and no GPU work is attempted for them.
-  const cinematic = webgl && !softwareGL && !saveData && !failed && !lowPower;
+  // Devices too small — or too slow — to carry the scene get the lit still
+  // instead: nothing is downloaded and no frame is drawn for them. They can ask
+  // for the scene with one tap.
+  const tier = deviceTier({
+    width: window.innerWidth,
+    memory,
+    cores,
+    webgl,
+    softwareGL,
+    saveData,
+    lowPower,
+  });
+  const poster = !force3d && tier === "poster";
+  const cinematic = !poster && !failed;
+  const quality = force3d ? "low" : tierQuality(tier);
   const still = reduceMotion && !motionOn;
 
   // Sound is opt-in: the room tone and tick only start from this click, and
@@ -118,6 +136,17 @@ export function Hero() {
             </span>
           </div>
         </div>
+        {tier === "poster" && webgl && !failed && (
+          <button
+            className="hero-enable-3d"
+            type="button"
+            onClick={() => setForce3d(true)}
+            aria-pressed={false}
+          >
+            <span aria-hidden>◈</span> Enable 3D
+            <small>Runs the bench scene on this device</small>
+          </button>
+        )}
         <button
           className="hero-pause"
           type="button"
@@ -139,11 +168,7 @@ export function Hero() {
             <Suspense fallback={null}>
               <WatchStage
                 design={featured.design}
-                quality={qualityTier({
-                  width: window.innerWidth,
-                  memory,
-                  cores,
-                })}
+                quality={quality}
                 still={still}
                 onReady={() => setReady(true)}
                 trackRef={trackRef}
@@ -155,7 +180,7 @@ export function Hero() {
               />
             </Suspense>
           )}
-          {!ready && <StageLoader still={still} />}
+          {!loaderGone && <StageLoader still={still} />}
         </div>
         <div className="stage-scrim" aria-hidden />
 

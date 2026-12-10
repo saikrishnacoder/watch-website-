@@ -8,6 +8,7 @@ import {
   type ConfiguratorStepId,
 } from "../data/configurator";
 import { QUALITY, type WatchQuality } from "./watch-quality";
+import { balanceAngle, hairspringAngle } from "./journey";
 
 /**
  * The watch, built out of real geometry rather than a photograph: a turned
@@ -22,29 +23,72 @@ import { QUALITY, type WatchQuality } from "./watch-quality";
 export const watchClock = { value: 0 };
 
 /**
- * A slow, view-dependent undulation in the gold: the anisotropic flicker a
- * hand-finished meridian gives off as the case turns. One sine per fragment,
- * injected into the standard physical shader, so it costs no extra pass.
+ * Anisotropic brushed-gold finish, injected into the standard physical shader.
+ *
+ * The specular lobe is stretched along the meridian's own length: the glint
+ * appears when the reflected view lies across the brushing, so it tracks the
+ * camera as it orbits instead of being a flat gold tint. A per-fragment
+ * striation varies roughness along the short axis, the way a hand-finished
+ * inlay catches a bench lamp.
  */
-function installGoldShimmer(material: THREE.MeshStandardMaterial) {
+function installGoldShimmer(material: THREE.MeshStandardMaterial, strength = 0.35) {
+  const uniforms = {
+    uShimmer: watchClock,
+    uShimmerStrength: { value: strength },
+    uGold: { value: new THREE.Color(0xdaa63f) },
+  };
   material.onBeforeCompile = (shader) => {
-    shader.uniforms.uShimmer = watchClock;
+    shader.uniforms.uShimmer = uniforms.uShimmer;
+    shader.uniforms.uShimmerStrength = uniforms.uShimmerStrength;
+    shader.uniforms.uGold = uniforms.uGold;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vShimmerLocal;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvShimmerLocal = position;");
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vShimmerLocal;\nvarying vec3 vShimmerWorld;\nvarying vec3 vShimmerNormalW;",
+      )
+      .replace(
+        "#include <project_vertex>",
+        [
+          "vShimmerLocal = position;",
+          "vShimmerWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
+          "vShimmerNormalW = normalize(mat3(modelMatrix) * objectNormal);",
+          "#include <project_vertex>",
+        ].join("\n"),
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform float uShimmer;\nvarying vec3 vShimmerLocal;",
+        [
+          "#include <common>",
+          "uniform float uShimmer;",
+          "uniform float uShimmerStrength;",
+          "uniform vec3 uGold;",
+          "varying vec3 vShimmerLocal;",
+          "varying vec3 vShimmerWorld;",
+          "varying vec3 vShimmerNormalW;",
+        ].join("\n"),
+      )
+      .replace(
+        "#include <roughnessmap_fragment>",
+        [
+          "#include <roughnessmap_fragment>",
+          "float brushStriation = 0.5 + 0.5 * sin(vShimmerLocal.x * 3800.0 + vShimmerLocal.y * 34.0);",
+          "roughnessFactor = clamp(roughnessFactor * mix(0.62, 1.18, brushStriation), 0.045, 1.0);",
+        ].join("\n"),
       )
       .replace(
         "#include <dithering_fragment>",
         [
-          "float shimmerAngle = atan(vShimmerLocal.y, vShimmerLocal.x);",
-          "float shimmerRadius = length(vShimmerLocal.xy);",
-          "float shimmerWave = sin(shimmerAngle * 34.0 - uShimmer * 1.15 + shimmerRadius * 42.0);",
-          "float shimmerGain = smoothstep(0.58, 1.0, shimmerWave) * (0.3 + 0.7 * shimmerRadius);",
-          "gl_FragColor.rgb += vec3(0.17, 0.13, 0.06) * shimmerGain;",
+          "vec3 shimmerView = normalize(cameraPosition - vShimmerWorld);",
+          "vec3 shimmerNormal = normalize(vShimmerNormalW);",
+          "vec3 shimmerTangent = normalize(vec3(0.0, 1.0, 0.0) - shimmerNormal * dot(shimmerNormal, vec3(0.0, 1.0, 0.0)) + vec3(1e-5, 0.0, 0.0));",
+          "vec3 shimmerReflect = reflect(-shimmerView, shimmerNormal);",
+          "float shimmerAcross = clamp(1.0 - abs(dot(shimmerReflect, shimmerTangent)), 0.0, 1.0);",
+          "float shimmerGlint = pow(shimmerAcross, 7.0);",
+          "float shimmerGrazing = pow(1.0 - clamp(abs(dot(shimmerNormal, shimmerView)), 0.0, 1.0), 2.0);",
+          "float shimmerTravel = 0.5 + 0.5 * sin(vShimmerLocal.y * 38.0 - uShimmer * 1.4);",
+          "float shimmerGain = shimmerGlint * (0.35 + 0.65 * shimmerTravel) + shimmerGrazing * 0.12 * shimmerTravel;",
+          "gl_FragColor.rgb += uGold * shimmerGain * uShimmerStrength;",
           "#include <dithering_fragment>",
         ].join("\n"),
       );
@@ -105,6 +149,15 @@ export function buildWatchModel(design: WatchDesign, quality: WatchQuality = "hi
     envMapIntensity: 1.2,
   });
   installGoldShimmer(goldMaterial);
+  // The meridian gets the full anisotropic finish: a polished inlay, not the
+  // softer gold of indices and hands.
+  const meridianMaterial = new THREE.MeshStandardMaterial({
+    color: GOLD,
+    metalness: 1,
+    roughness: 0.11,
+    envMapIntensity: 1.45,
+  });
+  installGoldShimmer(meridianMaterial, 1.0);
 
   const caseBand = new THREE.Group();
   caseBand.name = "case";
@@ -120,7 +173,7 @@ export function buildWatchModel(design: WatchDesign, quality: WatchQuality = "hi
 
   const dial = new THREE.Group();
   dial.name = "dial";
-  buildDial(dial, design, goldMaterial, polishedMaterial, q);
+  buildDial(dial, design, meridianMaterial, polishedMaterial, q);
   root.add(dial);
 
   const hands = new THREE.Group();
@@ -291,7 +344,7 @@ function buildBezel(
 function buildDial(
   group: THREE.Group,
   design: WatchDesign,
-  gold: THREE.Material,
+  meridianMaterial: THREE.Material,
   metal: THREE.Material,
   q: (typeof QUALITY)[WatchQuality],
 ) {
@@ -320,7 +373,8 @@ function buildDial(
   group.add(buildIndices(design, metal, q.segments));
 
   // The maison's meridian: a gold inlay thinner than a hair, always at twelve.
-  const meridian = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.3, 0.005), gold);
+  const meridian = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.3, 0.005), meridianMaterial);
+  meridian.name = "meridian";
   meridian.position.set(0, 0.6, 0.006);
   group.add(meridian);
 }
@@ -823,6 +877,7 @@ function buildMovement(design: WatchDesign, q: (typeof QUALITY)[WatchQuality]) {
   group.add(rotor);
 
   const balanceWheel = new THREE.Group();
+  balanceWheel.name = "balance";
   const rim = new THREE.Mesh(new THREE.TorusGeometry(0.19, 0.016, 8, q.segments / 2), gilt);
   balanceWheel.add(rim);
   for (let i = 0; i < 3; i += 1) {
@@ -832,6 +887,38 @@ function buildMovement(design: WatchDesign, q: (typeof QUALITY)[WatchQuality]) {
   }
   balanceWheel.position.set(0.34, -0.34, 0.02);
   group.add(balanceWheel);
+
+  // The hairspring: a flat spiral that opens and closes with the balance. It is
+  // the detail the escapement macro exists for, so it is drawn as a real curve
+  // rather than baked into a texture.
+  const springGroup = new THREE.Group();
+  springGroup.name = "hairspring";
+  const coil = Math.max(48, Math.round(q.segments));
+  const spiral: THREE.Vector3[] = [];
+  for (let i = 0; i <= coil; i += 1) {
+    const t = i / coil;
+    const angle = t * Math.PI * 11;
+    const radius = 0.035 + t * 0.145;
+    spiral.push(new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, 0));
+  }
+  const spring = new THREE.Mesh(
+    new THREE.TubeGeometry(
+      new THREE.CatmullRomCurve3(spiral),
+      Math.round(coil * 1.4),
+      0.0032,
+      5,
+      false,
+    ),
+    new THREE.MeshStandardMaterial({
+      color: 0xd8c9a4,
+      metalness: 1,
+      roughness: 0.18,
+      envMapIntensity: 1.1,
+    }),
+  );
+  springGroup.add(spring);
+  springGroup.position.set(0.34, -0.34, 0.045);
+  group.add(springGroup);
 
   const gears: THREE.Mesh[] = [];
   const gearTexture = makeGearTexture(128, 24);
@@ -855,7 +942,10 @@ function buildMovement(design: WatchDesign, q: (typeof QUALITY)[WatchQuality]) {
   }
 
   const tick = (elapsed: number) => {
-    balanceWheel.rotation.z = Math.sin(elapsed * Math.PI * 5) * 0.52;
+    // 28,800 vibrations an hour: four full oscillations a second, ~240° of
+    // amplitude. That is the speed the escapement macro is read against.
+    balanceWheel.rotation.z = balanceAngle(elapsed);
+    springGroup.rotation.z = hairspringAngle(elapsed);
     for (const gear of gears) {
       gear.rotation.z = elapsed * (gear.userData.speed as number);
     }
@@ -1059,11 +1149,14 @@ export const CONFIGURATOR_VIEWS: Record<
   ConfiguratorStepId,
   { position: [number, number, number]; target: [number, number, number]; spin: number }
 > = {
-  case: { position: [0, 0.3, 6.6], target: [0, 0, 0], spin: 0 },
-  dial: { position: [0, 0.12, 4.4], target: [0, 0, 0.04], spin: 0 },
-  markers: { position: [0.58, 0.82, 3.4], target: [0, 0.12, 0.05], spin: 0.16 },
-  strap: { position: [0.2, -0.3, 6.8], target: [0, -0.62, -0.4], spin: 0.52 },
-  engraving: { position: [0, 0.08, 4.4], target: [0, 0, -0.29], spin: Math.PI },
+  // Each shot answers the question the step asks: how thick the case is, what
+  // the dial does under the hand, how an index catches light, how the strap
+  // falls, what is written on the back.
+  case: { position: [4.9, 0.5, 3.35], target: [0, 0, 0], spin: 0 },
+  dial: { position: [0, 0.05, 3.3], target: [0, 0, 0.05], spin: 0 },
+  markers: { position: [0.72, 1.15, 1.55], target: [0.28, 0.42, 0.06], spin: 0.12 },
+  strap: { position: [3.6, -0.85, 5.2], target: [0, -0.45, 0], spin: 0.62 },
+  engraving: { position: [0, 0.03, 2.3], target: [0, 0, -0.29], spin: Math.PI },
 };
 
 function makeCasebackTexture(size: number) {
@@ -1160,6 +1253,13 @@ export function buildConfiguratorModel(quality: WatchQuality = "high"): Configur
     envMapIntensity: 1.2,
   });
   installGoldShimmer(goldMaterial);
+  const meridianMaterial = new THREE.MeshStandardMaterial({
+    color: GOLD,
+    metalness: 1,
+    roughness: 0.11,
+    envMapIntensity: 1.45,
+  });
+  installGoldShimmer(meridianMaterial, 1.0);
 
   const caseBand = new THREE.Group();
   caseBand.name = "case";
@@ -1170,17 +1270,18 @@ export function buildConfiguratorModel(quality: WatchQuality = "high"): Configur
 
   const bezel = new THREE.Group();
   bezel.name = "bezel";
-  let bezelStyle: WatchDesign["bezel"] | null = null;
+  // All three bezels are built once and toggled: changing the case or the strap
+  // must never rebuild geometry mid-composition.
+  const bezelGroups = new Map<WatchDesign["bezel"], THREE.Group>();
+  for (const style of ["fluted", "tachymeter", "ceramic"] as const) {
+    const group = buildBezel(style, metalMaterial, polishedMaterial, matteMetal, q.segments);
+    group.visible = style === "fluted";
+    bezel.add(group);
+    bezelGroups.set(style, group);
+  }
   const setBezel = (style: WatchDesign["bezel"]) => {
-    if (style === bezelStyle) return;
-    bezelStyle = style;
-    for (const child of [...bezel.children]) {
-      bezel.remove(child);
-      disposeTree(child);
-    }
-    bezel.add(buildBezel(style, metalMaterial, polishedMaterial, matteMetal, q.segments));
+    for (const [id, group] of bezelGroups) group.visible = id === style;
   };
-  setBezel("fluted");
   root.add(bezel);
 
   const dialGroup = new THREE.Group();
@@ -1219,7 +1320,8 @@ export function buildConfiguratorModel(quality: WatchQuality = "high"): Configur
     dialGroup.add(group);
   }
 
-  const meridian = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.3, 0.005), goldMaterial);
+  const meridian = new THREE.Mesh(new THREE.BoxGeometry(0.009, 0.3, 0.005), meridianMaterial);
+  meridian.name = "meridian";
   meridian.position.set(0, 0.6, 0.006);
   dialGroup.add(meridian);
   root.add(dialGroup);
@@ -1336,6 +1438,7 @@ export function buildConfiguratorModel(quality: WatchQuality = "high"): Configur
       polishedMaterial.dispose();
       matteMetal.dispose();
       goldMaterial.dispose();
+      meridianMaterial.dispose();
     },
   };
 }

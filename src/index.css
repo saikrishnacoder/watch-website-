@@ -12,6 +12,17 @@
   --font-display: "Cormorant Garamond", "Times New Roman", serif;
   --font-body: "Outfit", system-ui, sans-serif;
   --nav-h: 116px;
+  /* One motion vocabulary for the maison, mirrored in src/lib/motion.ts.
+     Anything that moves takes its curve and duration from here rather than
+     inventing its own, so a press, a reveal and a page wipe belong together. */
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1); /* GSAP expo.out */
+  --ease-soft: cubic-bezier(0.22, 1, 0.36, 1); /* hairlines, hover states */
+  --ease-wipe: cubic-bezier(0.65, 0, 0.35, 1); /* symmetric: curtains */
+  --dur-press: 220ms;
+  --dur-hover: 320ms;
+  --dur-reveal: 620ms;
+  --dur-handoff: 640ms;
+  --dur-wipe: 340ms;
 }
 
 * {
@@ -210,7 +221,7 @@ picture {
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   backdrop-filter: blur(18px);
   border-bottom: 1px solid transparent;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s, background 0.3s;
+  transition: transform 0.45s var(--ease-soft), border-color 0.3s, background 0.3s;
 }
 
 .nav.is-scrolled {
@@ -227,7 +238,7 @@ picture {
   visibility: hidden;
   pointer-events: none;
   transition:
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.45s var(--ease-soft),
     opacity 0.3s ease,
     visibility 0s linear 0.45s,
     border-color 0.3s,
@@ -395,7 +406,7 @@ picture {
   background: var(--gold);
   transform: scaleX(0);
   transform-origin: right;
-  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.35s var(--ease-soft);
 }
 
 .nav-links a:hover,
@@ -476,6 +487,7 @@ picture {
 
 /* Buttons */
 .btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -486,9 +498,48 @@ picture {
   text-transform: uppercase;
   font-size: 11px;
   cursor: pointer;
-  transition: transform 0.25s ease, background 0.3s, color 0.3s;
+  transition:
+    transform var(--dur-press) var(--ease-expo),
+    background var(--dur-hover) var(--ease-soft),
+    color var(--dur-hover) var(--ease-soft);
   background: var(--gold);
   color: var(--bg);
+}
+
+/* The meridian as a micro-state: a 1px line drawn in from the left. */
+.btn::after {
+  content: "";
+  position: absolute;
+  left: 20px;
+  right: 20px;
+  bottom: 9px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--dur-hover) var(--ease-soft);
+}
+
+.btn:hover::after,
+.btn:focus-visible::after {
+  transform: scaleX(1);
+}
+
+/* Touch has no pointer to attract, so the press itself answers instead. */
+@media (pointer: coarse) {
+  .btn {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .btn:active {
+    background: color-mix(in srgb, var(--gold) 78%, #000);
+    color: var(--bg);
+  }
+
+  .btn:active::after {
+    transform: scaleX(1);
+  }
 }
 
 .btn-ghost {
@@ -773,7 +824,7 @@ picture {
   background: var(--bg-elevated);
   border: 1px solid var(--line);
   overflow: hidden;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.3s;
+  transition: transform 0.45s var(--ease-soft), border-color 0.3s;
 }
 
 .product-card:hover {
@@ -794,7 +845,7 @@ picture {
 .product-visual svg {
   width: min(230px, 72%);
   height: auto;
-  transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.6s var(--ease-soft);
 }
 
 .product-card:hover .product-visual svg {
@@ -979,7 +1030,7 @@ picture {
   height: 100%;
   object-fit: cover;
   transform: scale(1.06);
-  transition: transform 1.1s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 1.1s var(--ease-soft);
   filter: saturate(0.85);
 }
 
@@ -1471,7 +1522,7 @@ picture {
   display: grid;
   place-items: center;
   transform: scale(1);
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.45s var(--ease-soft);
   will-change: transform;
 }
 
@@ -2520,7 +2571,7 @@ picture {
   visibility: hidden;
   pointer-events: none;
   transition:
-    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.3s var(--ease-soft),
     opacity 0.24s ease,
     visibility 0s linear 0.3s;
 }
@@ -3428,6 +3479,46 @@ a.icon-btn {
   color: var(--gold);
 }
 
+/* The poster tier's one offer: run the scene here anyway. A hairline gold rule,
+   like the meridian, and the same expo.out on hover as every other control. */
+.hero-enable-3d {
+  position: absolute;
+  left: 6%;
+  bottom: 64px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px 10px 13px;
+  background: rgba(7, 6, 5, 0.55);
+  border: 1px solid rgba(201, 168, 108, 0.42);
+  border-radius: 999px;
+  color: var(--gold-soft);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  transition:
+    border-color 0.3s var(--ease-expo),
+    color 0.3s var(--ease-expo),
+    transform 0.3s var(--ease-expo);
+}
+
+.hero-enable-3d small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: none;
+}
+
+.hero-enable-3d:hover,
+.hero-enable-3d:focus-visible {
+  border-color: var(--gold);
+  color: var(--ink);
+  transform: translateY(-1px);
+}
+
 .heritage-track {
   position: relative;
 }
@@ -4224,7 +4315,7 @@ a.icon-btn {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1), filter 0.7s ease;
+  transition: transform 0.7s var(--ease-expo), filter 0.7s var(--ease-soft);
 }
 
 .journal-feature-media:hover img,
@@ -4910,7 +5001,7 @@ a.icon-btn {
   transform: translate3d(0, 18px, 0);
   transition:
     opacity 420ms ease-out,
-    transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 520ms var(--ease-expo),
     visibility 0s linear 480ms;
   border-left: 1px solid var(--line);
   padding-left: 22px;
@@ -4923,7 +5014,7 @@ a.icon-btn {
   border-left-color: color-mix(in srgb, var(--gold) 55%, transparent);
   transition:
     opacity 420ms ease-out,
-    transform 520ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 520ms var(--ease-expo),
     visibility 0s;
   pointer-events: auto;
 }
@@ -4962,7 +5053,7 @@ a.icon-btn {
 /* The CTA chapter mounts when its act begins; animate the entrance instead of
    relying on the visibility transition the other chapters use. */
 .stage-chapter-cta.is-active {
-  animation: chapter-cta-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: chapter-cta-in 520ms var(--ease-soft) both;
 }
 
 @keyframes chapter-cta-in {
@@ -5381,12 +5472,42 @@ a.icon-btn {
   bottom: 24px;
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
   gap: 12px;
   font-size: 10px;
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--gold);
   pointer-events: none;
+}
+
+/* The camera names its move, so the guided steps read as intention, not drift. */
+.cfg-shot-label {
+  display: grid;
+  gap: 5px;
+}
+
+.cfg-shot {
+  color: var(--muted);
+  letter-spacing: 0.14em;
+  animation: cfg-shot-in 320ms var(--ease-soft) both;
+}
+
+@keyframes cfg-shot-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cfg-shot {
+    animation: none;
+  }
 }
 
 .cfg-hint {
@@ -5412,7 +5533,8 @@ a.icon-btn {
   place-content: center;
   justify-items: center;
   gap: 20px;
-  padding: 24px;
+  /* Clears the stage caption at the foot of the vitrine. */
+  padding: 24px 24px 84px;
   overflow: hidden;
   text-align: center;
 }
@@ -5749,6 +5871,14 @@ a.icon-btn {
   color: var(--muted);
 }
 
+.cfg-share-hint {
+  margin: 0;
+  max-width: 42ch;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
 .cfg-notes {
   max-width: 1440px;
   margin: 0 auto;
@@ -5870,6 +6000,13 @@ a.icon-btn {
     bottom: 16px;
     font-size: 9px;
     letter-spacing: 0.18em;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .cfg-shot {
+    letter-spacing: 0.1em;
   }
 
   .cfg-perf {
@@ -5892,30 +6029,38 @@ a.icon-btn {
 
 .stage-canvas {
   opacity: 0;
-  transition: opacity 720ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 720ms var(--ease-expo);
 }
 
 .stage-canvas.is-ready {
   opacity: 1;
 }
 
+/* The wait state is its own layer, so a stage passed as children keeps
+   painting while the chrome dissolves: the canvas crossfades in from the
+   frame that was already on screen instead of cutting to it. */
 .stage-loader {
   position: absolute;
   inset: 0;
   z-index: 3;
+  pointer-events: none;
+}
+
+.stage-loader-chrome {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-content: center;
   justify-items: center;
   gap: 14px;
   padding: 24px;
   text-align: center;
-  transition: opacity 520ms ease, visibility 0s linear 520ms;
+  transition: opacity var(--dur-handoff) var(--ease-expo);
 }
 
-.stage-loader.is-done {
+.stage-loader.is-done .stage-loader-chrome {
   opacity: 0;
   visibility: hidden;
-  pointer-events: none;
 }
 
 .stage-loader-dial {
@@ -5980,7 +6125,7 @@ a.icon-btn {
   height: 100%;
   background: var(--gold);
   transform-origin: left center;
-  transition: transform 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 520ms var(--ease-soft);
 }
 
 .stage-loader-pct {
@@ -6032,7 +6177,7 @@ a.icon-btn {
 
 .cfg-canvas {
   opacity: 0;
-  transition: opacity 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 620ms var(--ease-soft);
 }
 
 .cfg-canvas.is-ready {
@@ -6100,15 +6245,15 @@ a.icon-btn {
   will-change: transform, opacity, filter;
 }
 
-/* Headings: words rise out of a soft mask */
+/* Headings: words rise out of a soft mask, expo.out, 4px blur to sharp */
 .reveal-mask .reveal-inner {
   transform: translateY(110%) rotate(0.5deg);
   opacity: 0;
-  filter: blur(6px);
+  filter: blur(4px);
   transition:
-    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+    transform 0.62s var(--ease-expo),
+    opacity 0.52s var(--ease-expo),
+    filter 0.62s var(--ease-expo);
 }
 
 .reveal-mask.is-in .reveal-inner {
@@ -6123,9 +6268,9 @@ a.icon-btn {
   filter: blur(4px);
   transform: translateY(6px);
   transition:
-    opacity 0.4s ease-out,
-    filter 0.4s ease-out,
-    transform 0.4s ease-out;
+    opacity 0.46s var(--ease-expo),
+    filter 0.46s var(--ease-expo),
+    transform 0.46s var(--ease-expo);
 }
 
 .reveal-fade.is-in .reveal-inner {
@@ -6159,7 +6304,7 @@ a.icon-btn {
   background: var(--gold);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s var(--ease-soft);
 }
 
 .link-line:hover::after,
@@ -6181,7 +6326,7 @@ a.icon-btn {
   height: 0;
   background: var(--gold);
   transform: translateY(-50%);
-  transition: height 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: height 0.25s var(--ease-soft);
 }
 
 .meridian-tick:hover::before,
@@ -6264,27 +6409,41 @@ body[data-cursor-active] [role="button"] {
   height: 1px;
   background: linear-gradient(90deg, transparent, var(--gold) 18%, var(--gold) 82%, transparent);
   transform: scaleX(0);
+  transform-origin: left;
   opacity: 0;
+}
+
+/* The leading edge of the sweep: the meridian at 12, carried across the page. */
+.route-wipe .route-wipe-line::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -5px;
+  width: 1px;
+  height: 11px;
+  background: var(--gold);
+  box-shadow: 0 0 10px rgba(199, 165, 106, 0.55);
 }
 
 .route-wipe.is-in .route-wipe-panel {
   transform: scaleY(1);
   transform-origin: top;
-  transition: transform 0.32s cubic-bezier(0.6, 0, 0.2, 1);
+  transition: transform var(--dur-wipe) var(--ease-wipe);
 }
 
 .route-wipe.is-in .route-wipe-line {
   transform: scaleX(1);
+  transform-origin: left;
   opacity: 1;
   transition:
-    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.06s,
-    opacity 0.2s ease-out 0.06s;
+    transform var(--dur-wipe) var(--ease-wipe),
+    opacity 0.2s var(--ease-soft);
 }
 
 .route-wipe.is-out .route-wipe-panel {
   transform: scaleY(0);
   transform-origin: bottom;
-  transition: transform 0.34s cubic-bezier(0.6, 0, 0.2, 1);
+  transition: transform var(--dur-wipe) var(--ease-wipe);
 }
 
 .route-wipe.is-out .route-wipe-line {
@@ -6292,8 +6451,8 @@ body[data-cursor-active] [role="button"] {
   transform-origin: right;
   opacity: 0;
   transition:
-    transform 0.3s cubic-bezier(0.6, 0, 0.2, 1),
-    opacity 0.18s ease-in;
+    transform var(--dur-wipe) var(--ease-wipe),
+    opacity 0.18s var(--ease-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -6321,7 +6480,7 @@ body[data-cursor-active] [role="button"] {
   background: var(--gold);
   transform: scaleX(0);
   transform-origin: left center;
-  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.3s var(--ease-soft);
 }
 
 .nav-primary a:hover::after,
@@ -6329,4 +6488,658 @@ body[data-cursor-active] [role="button"] {
 .utility-bar a:hover::after,
 .utility-bar a:focus-visible::after {
   transform: scaleX(1);
+}
+
+/* ---------------------------------------------------------------------------
+   The Journey — four acts of scroll, one pinned stage
+   The 3D is the layout here: the case rides above the copy, and the same
+   progress number drives camera, light and text. Everything below is built
+   from the maison tokens (--bg, --ink, --gold, --line, the two faces).
+   --------------------------------------------------------------------------- */
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.journey {
+  --journey-progress: 0;
+  --journey-gutter: clamp(20px, 6vw, 96px);
+  position: relative;
+  background: var(--bg);
+  color: var(--ink);
+  isolation: isolate;
+}
+
+/* Four screens of scroll for four acts; the stage sticks for all of them. */
+.journey-pinned {
+  position: relative;
+  height: 500svh;
+}
+
+.journey-pin {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  display: grid;
+  grid-template-areas: "stage";
+}
+
+.journey-stage-host,
+.journey-scrim,
+.journey-glow,
+.journey-panels {
+  grid-area: stage;
+}
+
+.journey-stage-host {
+  position: relative;
+  inset: auto;
+  z-index: 0;
+  min-height: 0;
+}
+
+.journey-canvas-host {
+  position: absolute;
+  inset: 0;
+}
+
+.journey-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 700ms var(--ease-soft);
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.journey-canvas:active {
+  cursor: grabbing;
+}
+
+.journey-canvas.is-ready {
+  opacity: 1;
+}
+
+.journey-canvas:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: -6px;
+}
+
+/* Reading scrim: the copy sits in the left third on desktop and in the lower
+   half on a phone, so the case is never washed out and never hidden. */
+.journey-scrim {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(100deg, rgba(7, 6, 5, 0.92) 0%, rgba(7, 6, 5, 0.72) 34%, rgba(7, 6, 5, 0) 62%),
+    radial-gradient(120% 80% at 50% 120%, rgba(7, 6, 5, 0.85), rgba(7, 6, 5, 0) 70%);
+}
+
+.journey-glow {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(40% 32% at 64% 46%, rgba(201, 168, 108, 0.16), transparent 72%);
+}
+
+.journey-panels {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  height: 100%;
+}
+
+.journey-panel-wrap {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
+  padding: calc(var(--nav-h) + 4vh) var(--journey-gutter) 12vh;
+}
+
+.journey-pinned .journey-panel-wrap:not(:first-child) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.journey-panel {
+  width: min(34rem, 100%);
+  pointer-events: none;
+}
+
+.journey-panel a,
+.journey-panel button {
+  pointer-events: auto;
+}
+
+.journey-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.6875rem;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: clamp(18px, 2.4vh, 30px);
+}
+
+.journey-eyebrow::before {
+  content: "";
+  width: 38px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(201, 168, 108, 0.2), var(--gold));
+}
+
+.journey-title {
+  font-family: var(--font-display);
+  font-weight: 300;
+  font-size: clamp(2.6rem, 5vw, 4.9rem);
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  text-wrap: balance;
+  margin-bottom: clamp(16px, 2.2vh, 26px);
+}
+
+.journey-lede {
+  font-size: clamp(1rem, 1.05vw, 1.125rem);
+  line-height: 1.62;
+  color: rgba(244, 239, 230, 0.82);
+  max-width: 46ch;
+}
+
+.journey-aside {
+  margin-top: clamp(18px, 2.6vh, 28px);
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* Act II — the measure plate. A hairline leader runs from the copy to the part
+   it names; the rules draw in from the left as the act is entered. */
+.journey-specs {
+  margin-top: clamp(18px, 2.6vh, 30px);
+  display: grid;
+  gap: 1px;
+  border-top: 1px solid var(--line);
+}
+
+.journey-spec {
+  display: grid;
+  grid-template-columns: 56px minmax(84px, auto) 1fr;
+  align-items: baseline;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.journey-spec-leader {
+  display: block;
+  height: 1px;
+  background: linear-gradient(90deg, var(--gold), rgba(201, 168, 108, 0.12));
+  transform-origin: left center;
+  transform: scaleX(0.12);
+  transition: transform 620ms var(--ease-soft);
+  transition-delay: calc(var(--i) * 90ms);
+}
+
+.journey-panel-wrap:not(:first-child) .journey-spec-leader,
+.journey-static .journey-spec-leader {
+  transform: scaleX(1);
+}
+
+.journey-spec dt {
+  font-size: 0.6875rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--gold);
+}
+
+.journey-spec dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: rgba(244, 239, 230, 0.86);
+}
+
+.journey-spec dd em {
+  font-style: normal;
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Act III — the beat, stated in numbers. */
+.journey-beats {
+  margin-top: clamp(20px, 3vh, 34px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px clamp(18px, 2.4vw, 34px);
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8125rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--gold-soft);
+}
+
+.journey-beats span + span {
+  position: relative;
+  padding-left: clamp(18px, 2.4vw, 34px);
+}
+
+.journey-beats span + span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: clamp(10px, 1.4vw, 18px);
+  height: 1px;
+  background: var(--line);
+}
+
+.journey-actions {
+  margin-top: clamp(22px, 3.2vh, 36px);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.journey-link {
+  display: inline-block;
+  margin-top: 18px;
+  padding-bottom: 3px;
+  font-size: 0.8125rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+  transition: color 0.25s ease, border-color 0.25s ease;
+}
+
+.journey-link:hover,
+.journey-link:focus-visible {
+  color: var(--ink);
+  border-color: var(--gold);
+}
+
+/* The act rail: four numerals and a gold line that fills with the scroll. */
+.journey-rail {
+  position: absolute;
+  z-index: 3;
+  right: clamp(18px, 3vw, 40px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 18px;
+  align-items: stretch;
+  pointer-events: none;
+}
+
+.journey-rail-line {
+  position: relative;
+  width: 1px;
+  background: var(--line);
+  order: 0;
+}
+
+.journey-rail-line i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: calc(var(--journey-progress) * 1%);
+  background: var(--gold);
+}
+
+.journey-rail ol {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.625rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.journey-rail li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: color 0.3s ease;
+}
+
+.journey-rail li span {
+  font-family: var(--font-display);
+  font-size: 0.875rem;
+  letter-spacing: 0.1em;
+}
+
+.journey-rail li.is-active {
+  color: var(--gold);
+}
+
+.journey-hint {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 26px;
+  transform: translateX(-50%);
+  font-size: 0.625rem;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--muted);
+  pointer-events: none;
+  transition: opacity 0.4s ease;
+  text-align: center;
+}
+
+.journey-pin[data-act="measure"] .journey-hint,
+.journey-pin[data-act="escapement"] .journey-hint,
+.journey-pin[data-act="inheritance"] .journey-hint {
+  opacity: 0;
+}
+
+/* In the stacked fallback the hint belongs to the first act's copy: anchored to
+   the viewport it landed on the next act's heading at phone widths. */
+.journey-static .journey-hint {
+  position: static;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  margin-top: 22px;
+  text-align: left;
+}
+
+/* Reduced motion / no WebGL: the same four acts, stacked and readable. */
+.journey-static {
+  padding-bottom: clamp(40px, 8vh, 96px);
+}
+
+.journey-static-stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: grid;
+  grid-template-areas: "stage";
+  overflow: hidden;
+  z-index: 0;
+}
+
+.journey-static-stage > * {
+  grid-area: stage;
+}
+
+.journey-static-acts {
+  position: relative;
+  z-index: 1;
+  margin-top: -100svh;
+  display: grid;
+  gap: 0;
+}
+
+.journey-static .journey-panel {
+  width: min(38rem, 100%);
+  min-height: 88svh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: calc(var(--nav-h) + 6vh) var(--journey-gutter) 10vh;
+  pointer-events: auto;
+  background: linear-gradient(100deg, rgba(7, 6, 5, 0.94) 0%, rgba(7, 6, 5, 0.8) 45%, rgba(7, 6, 5, 0.1) 100%);
+}
+
+.journey-static .journey-panel + .journey-panel {
+  border-top: 1px solid var(--line);
+}
+
+.journey-motion {
+  align-self: flex-start;
+  margin-top: clamp(20px, 3vh, 30px);
+  padding: 12px 20px;
+  min-height: 44px;
+  background: rgba(7, 6, 5, 0.7);
+  border: 1px solid rgba(201, 168, 108, 0.42);
+  border-radius: 2px;
+  color: var(--gold-soft);
+  font-size: 0.6875rem;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background 0.25s ease, border-color 0.25s ease;
+}
+
+.journey-motion:hover,
+.journey-motion:focus-visible {
+  background: rgba(201, 168, 108, 0.14);
+  border-color: var(--gold);
+}
+
+/* The poster tier: a lit still of the watch on the same bench, and one tap that
+   swaps in the live scene. No renderer is created until that tap. */
+.journey-poster {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: clamp(24px, 4vh, 40px);
+  height: 100%;
+  background:
+    radial-gradient(60% 50% at 62% 30%, rgba(201, 168, 108, 0.16), transparent 70%),
+    radial-gradient(80% 70% at 30% 80%, rgba(40, 54, 74, 0.28), transparent 72%),
+    var(--bg);
+}
+
+.journey-poster .journey-motion {
+  margin-top: 0;
+}
+
+@media (max-width: 900px) {
+  .journey-scrim {
+    background:
+      linear-gradient(0deg, rgba(7, 6, 5, 0.95) 6%, rgba(7, 6, 5, 0.78) 42%, rgba(7, 6, 5, 0) 74%),
+      radial-gradient(90% 60% at 50% 0%, rgba(7, 6, 5, 0.55), rgba(7, 6, 5, 0) 70%);
+  }
+
+  .journey-panel-wrap {
+    align-items: flex-end;
+    padding: calc(var(--nav-h) + 2vh) var(--journey-gutter) 8vh;
+  }
+
+  .journey-panel {
+    width: 100%;
+  }
+
+  .journey-title {
+    font-size: clamp(2.2rem, 9vw, 3.4rem);
+  }
+
+  .journey-lede {
+    font-size: 0.9375rem;
+    max-width: 44ch;
+  }
+
+  .journey-spec {
+    grid-template-columns: 28px minmax(70px, auto) 1fr;
+    gap: 10px;
+    padding: 9px 0;
+  }
+
+  .journey-spec dd {
+    font-size: 0.875rem;
+  }
+
+  .journey-rail {
+    right: 12px;
+    gap: 10px;
+  }
+
+  .journey-rail ol {
+    gap: 8px;
+    font-size: 0;
+  }
+
+  .journey-rail li {
+    gap: 0;
+    font-size: 0;
+  }
+
+  .journey-rail li span {
+    font-size: 0.75rem;
+  }
+
+  .journey-hint {
+    bottom: 14px;
+    font-size: 0.5625rem;
+    letter-spacing: 0.2em;
+  }
+
+  .journey-static .journey-panel {
+    min-height: 76svh;
+    padding: calc(var(--nav-h) + 4vh) var(--journey-gutter) 8vh;
+    background: linear-gradient(0deg, rgba(7, 6, 5, 0.96) 20%, rgba(7, 6, 5, 0.5) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-canvas {
+    transition: none;
+  }
+
+  .journey-spec-leader {
+    transition: none;
+    transform: scaleX(1);
+  }
+}
+
+/* The finale sits in its own layer of the pin: the call to action must not ride
+   on a transformed panel, or a click lands somewhere else entirely. */
+.journey-finale {
+  position: absolute;
+  z-index: 3;
+  left: var(--journey-gutter);
+  bottom: clamp(56px, 11vh, 108px);
+  max-width: min(34rem, calc(100% - var(--journey-gutter) * 2));
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(16px);
+  transition: opacity 0.45s var(--ease-soft), transform 0.45s var(--ease-soft);
+  pointer-events: none;
+}
+
+.journey-pin[data-act="inheritance"] .journey-finale {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+}
+
+.journey-finale-eyebrow {
+  font-size: 0.625rem;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: var(--gold);
+  margin-bottom: 12px;
+}
+
+.journey-panel-inheritance {
+  padding-bottom: clamp(150px, 26vh, 230px);
+}
+
+@media (max-width: 900px) {
+  .journey-finale {
+    bottom: clamp(46px, 8vh, 72px);
+  }
+
+  .journey-panel-inheritance {
+    padding-bottom: clamp(180px, 32vh, 260px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-finale {
+    transition: none;
+  }
+}
+
+/* The rail is the story's keyboard path between acts, so its items are real
+   buttons: 44 px targets, a visible focus ring, and the act name read aloud. */
+.journey-rail ol li button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 6px;
+  margin: 0;
+  background: none;
+  border: 0;
+  border-radius: 2px;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: color 0.25s ease;
+}
+
+.journey-rail ol li button:hover {
+  color: var(--ink);
+}
+
+.journey-rail ol li button:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+  color: var(--gold-soft);
+}
+
+.journey-rail ol li button em {
+  font-style: normal;
+}
+
+.journey-rail ol li.is-active button {
+  color: var(--gold);
+}
+
+@media (max-width: 900px) {
+  .journey-rail ol li button em {
+    display: none;
+  }
+
+  .journey-rail ol li button {
+    justify-content: flex-end;
+    padding: 4px 2px;
+  }
+}
+
+/* The loader clears the copy: the open stage is right of the text on desktop
+   and above it on a phone, so the branded wait never sits on the headline. */
+.journey-stage-host .stage-loader {
+  padding-left: min(46%, 38rem);
+  padding-top: 4vh;
+}
+
+@media (max-width: 900px) {
+  .journey-stage-host .stage-loader {
+    padding-left: 24px;
+    padding-bottom: 46vh;
+  }
 }

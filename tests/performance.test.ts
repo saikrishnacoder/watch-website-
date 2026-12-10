@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { composeMeta } from "../src/config/seo";
 import { DEFAULT_CONFIG, configPrice, formatMoney, type ConfiguratorState } from "../src/data/configurator";
-import { qualityTier } from "../src/lib/watch-quality";
+import { cappedPixelRatio, deviceTier, qualityTier, tierQuality } from "../src/lib/watch-quality";
 import { readStage, reportStage, resetStage } from "../src/lib/stage-load";
 
 const COMPOSED: ConfiguratorState = {
@@ -18,6 +18,49 @@ describe("level of detail", () => {
     expect(qualityTier({ width: 1024, memory: 8, cores: 8 })).toBe("medium");
     expect(qualityTier({ width: 390, memory: 6, cores: 6 })).toBe("medium");
     expect(qualityTier({ width: 390, memory: 2, cores: 4 })).toBe("low");
+  });
+
+  const base = {
+    width: 1440,
+    memory: 8,
+    cores: 8,
+    webgl: true,
+    softwareGL: false,
+    saveData: false,
+    lowPower: false,
+  };
+
+  it("sends a software rasteriser the poster, not a live loop", () => {
+    // SwiftShader draws the scene correctly and costs seconds of main thread
+    // doing it. The still is the right answer; the opt-in gives the loop back.
+    expect(deviceTier({ ...base, softwareGL: true })).toBe("poster");
+  });
+
+  it("sends low-power and data-saver devices the poster", () => {
+    expect(deviceTier({ ...base, lowPower: true })).toBe("poster");
+    expect(deviceTier({ ...base, saveData: true })).toBe("poster");
+    expect(deviceTier({ ...base, webgl: false })).toBe("poster");
+  });
+
+  it("caps the pixel ratio at the tier ceiling, whatever the display reports", () => {
+    // A 3x phone display and a 2x laptop are both drawn at the tier's cap, and
+    // a 1x display is never upscaled: the cap applies on every resize, not
+    // only at mount, because devicePixelRatio moves with zoom and display.
+    expect(cappedPixelRatio("high", 3)).toBe(2);
+    expect(cappedPixelRatio("medium", 3)).toBe(1.75);
+    expect(cappedPixelRatio("low", 3)).toBe(1.35);
+    expect(cappedPixelRatio("high", 1)).toBe(1);
+    expect(cappedPixelRatio("low", 0)).toBe(1);
+  });
+
+  it("maps the three live tiers onto the three quality bands", () => {
+    expect(deviceTier(base)).toBe("high");
+    expect(deviceTier({ ...base, width: 834, memory: 4, cores: 6 })).toBe("mid");
+    expect(deviceTier({ ...base, width: 390, memory: 2, cores: 4 })).toBe("low");
+    expect(tierQuality("high")).toBe("high");
+    expect(tierQuality("mid")).toBe("medium");
+    expect(tierQuality("low")).toBe("low");
+    expect(tierQuality("poster")).toBe("low");
   });
 });
 

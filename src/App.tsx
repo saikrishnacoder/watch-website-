@@ -11,6 +11,7 @@ import { Navbar } from "./components/layout/Navbar";
 import { Preloader } from "./components/layout/Preloader";
 import { SearchOverlay } from "./components/layout/SearchOverlay";
 import { RouteWipe } from "./components/motion/RouteWipe";
+import { WIPE_MS } from "./lib/motion";
 import { SkipLink } from "./components/layout/SkipLink";
 import { CabinetProvider } from "./context/CabinetContext";
 import { CartProvider } from "./context/CartContext";
@@ -110,7 +111,11 @@ function AppShell() {
                 initial={false}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={quiet ? { duration: 0 } : { duration: 0.22, ease: "easeIn" }}
+                transition={
+                  quiet
+                    ? { duration: 0 }
+                    : { duration: WIPE_MS / 1000, ease: "easeIn" }
+                }
               >
                 <Suspense fallback={<div className="route-pending" aria-busy="true" />}>
                   <Routes location={location}>

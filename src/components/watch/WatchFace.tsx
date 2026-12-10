@@ -258,27 +258,27 @@ export function WatchFace({
           );
         })}
 
-        {brand ? (
+        {brand && size >= 300 ? (
           <>
             <text
               x={cx}
-              y={cy - 28}
+              y={cy - 34}
               textAnchor="middle"
               fill={dialText}
               fontSize="9"
-              letterSpacing="3"
+              letterSpacing="2.4"
               fontFamily="Outfit, sans-serif"
             >
               {brand}
             </text>
             <text
               x={cx}
-              y={cy - 16}
+              y={cy - 19}
               textAnchor="middle"
               fill={dialText}
               opacity="0.55"
-              fontSize="6"
-              letterSpacing="2"
+              fontSize="5.6"
+              letterSpacing="1.6"
               fontFamily="Outfit, sans-serif"
             >
               GENÈVE
@@ -290,7 +290,7 @@ export function WatchFace({
           fill="#c9a86c"
         />
 
-        {dateWindow && (
+        {dateWindow && size >= 300 && (
           <g>
             <rect x={cx + 52} y={cy - 8} width="18" height="16" rx="1.5" fill={tint(dial, 30)} stroke={dialText} strokeOpacity="0.35" />
             <text x={cx + 61} y={cy + 4} textAnchor="middle" fontSize="8" fill={dialText} fontFamily="Outfit, sans-serif">

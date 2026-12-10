@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { MouseEvent, ReactNode } from "react";
 import { useRef } from "react";
 import { useMotion } from "../../context/MotionContext";
+import { magnetOffset } from "../../lib/motion";
 
 type MagneticButtonProps = {
   children: ReactNode;
@@ -30,9 +31,10 @@ export function MagneticButton({
     const node = ref.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();
-    const x = event.clientX - rect.left - rect.width / 2;
-    const y = event.clientY - rect.top - rect.height / 2;
-    node.style.transform = `translate(${x * 0.18}px, ${y * 0.22}px)`;
+    const dx = event.clientX - rect.left - rect.width / 2;
+    const dy = event.clientY - rect.top - rect.height / 2;
+    const { x, y } = magnetOffset(dx, dy);
+    node.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
   };
 
   const onLeave = () => {

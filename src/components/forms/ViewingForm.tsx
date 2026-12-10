@@ -46,11 +46,16 @@ const MESSAGES = {
 export function ViewingForm() {
   const [params] = useSearchParams();
   const watchParam = params.get("watch") ?? "";
+  const noteParam = (params.get("message") ?? "").slice(0, VIEWING_MESSAGE_LIMIT);
+  const watchLabel = viewingWatchGroups
+    .flatMap((group) => group.options)
+    .find((option) => option.slug === (params.get("watch") ?? ""))?.label;
   const uid = useId();
 
   const [values, setValues] = useState<ViewingInput>(() => ({
     ...emptyViewingInput,
     watch: watchParam,
+    message: noteParam,
   }));
   const [errors, setErrors] = useState<ViewingErrors>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -61,6 +66,7 @@ export function ViewingForm() {
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const confirmationRef = useRef<HTMLDivElement | null>(null);
   const previousWatch = useRef(watchParam);
+  const previousNote = useRef(noteParam);
 
   const today = todayIso();
   const twoYears = new Date();
@@ -73,6 +79,14 @@ export function ViewingForm() {
     previousWatch.current = watchParam;
     setValues((current) => ({ ...current, watch: watchParam }));
   }, [watchParam]);
+
+  // A second composition request replaces the old note; an empty parameter
+  // never wipes what the visitor has typed.
+  useEffect(() => {
+    if (!noteParam || noteParam === previousNote.current) return;
+    previousNote.current = noteParam;
+    setValues((current) => ({ ...current, message: noteParam }));
+  }, [noteParam]);
 
   useEffect(() => {
     if (status === "sent" && confirmationRef.current) confirmationRef.current.focus();
@@ -391,6 +405,9 @@ export function ViewingForm() {
               </optgroup>
             ))}
           </select>
+          {watchLabel && (
+            <p className="vf-hint">The tray will be prepared with the {watchLabel}.</p>
+          )}
           {errors.watch && (
             <p className="vf-error" id={errorId("watch")}>
               {errors.watch}
